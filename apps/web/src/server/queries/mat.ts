@@ -46,6 +46,7 @@ export interface MatRosterRow {
   enrollmentId: string | null;
   eligibility: "eligible" | "almost" | "not_yet" | null;
   guardians: { name: string; phone: string | null }[];
+  access: string | null;
 }
 
 export async function matSession(ctx: Ctx, id: string) {
@@ -57,11 +58,13 @@ export async function matSession(ctx: Ctx, id: string) {
   if (!session) return null;
   const { data: roster } = await ctx.supabase.from("v_class_roster").select("*").eq("session_id", id).order("first_name").order("last_name");
   const personIds = (roster ?? []).map((r) => r.person_id as string);
-  const [progress, guardians, plans] = await Promise.all([
+  const [progress, guardians, plans, access] = await Promise.all([
     getProgress(ctx, { personIds }),
     personIds.length ? ctx.supabase.rpc("message_recipients", { p_person_ids: personIds }) : Promise.resolve({ data: [] }),
     ctx.supabase.from("lesson_plans").select("id, name").eq("is_template", true).order("name"),
+    ctx.supabase.rpc("roster_access", { p_session_id: id }),
   ]);
+  const accessOf = new Map((access.data ?? []).map((a) => [a.person_id, a.code]));
   const rows: MatRosterRow[] = (roster ?? []).map((r) => {
     const pr = progress.find((p) => p.personId === r.person_id && session.program_ids.includes(p.programId));
     return {
@@ -76,6 +79,7 @@ export async function matSession(ctx: Ctx, id: string) {
       rank: r.rank_name ? { name: r.rank_name, color: r.belt_color ?? "#f5f5f5", stripes: r.stripes ?? 0, stripesMax: r.stripes_max ?? 0 } : null,
       enrollmentId: r.enrollment_id,
       eligibility: pr?.eligibility.status ?? null,
+      access: accessOf.get(r.person_id as string) ?? null,
       guardians: (guardians.data ?? [])
         .filter((g) => g.person_id === r.person_id && g.recipient_person_id !== r.person_id)
         .map((g) => ({ name: `${g.first_name} ${g.last_name}`, phone: g.phone })),

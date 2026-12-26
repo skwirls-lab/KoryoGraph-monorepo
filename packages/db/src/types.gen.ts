@@ -782,11 +782,13 @@ export type Database = {
       }
       attendance: {
         Row: {
+          access_code: string | null
           checked_in_at: string
           checked_in_by_user_id: string | null
           created_at: string
           id: string
           note: string | null
+          pack_membership_id: string | null
           person_id: string
           session_id: string
           source: string
@@ -794,11 +796,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          access_code?: string | null
           checked_in_at?: string
           checked_in_by_user_id?: string | null
           created_at?: string
           id?: string
           note?: string | null
+          pack_membership_id?: string | null
           person_id: string
           session_id: string
           source?: string
@@ -806,11 +810,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          access_code?: string | null
           checked_in_at?: string
           checked_in_by_user_id?: string | null
           created_at?: string
           id?: string
           note?: string | null
+          pack_membership_id?: string | null
           person_id?: string
           session_id?: string
           source?: string
@@ -838,6 +844,48 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_owner_dashboard"
             referencedColumns: ["tenant_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_pack_membership_id_fkey"
+            columns: ["tenant_id", "pack_membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_pack_membership_id_fkey"
+            columns: ["tenant_id", "pack_membership_id"]
+            isOneToOne: false
+            referencedRelation: "v_churn_list"
+            referencedColumns: ["tenant_id", "membership_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_pack_membership_id_fkey"
+            columns: ["tenant_id", "pack_membership_id"]
+            isOneToOne: false
+            referencedRelation: "v_deferred_revenue"
+            referencedColumns: ["tenant_id", "membership_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_pack_membership_id_fkey"
+            columns: ["tenant_id", "pack_membership_id"]
+            isOneToOne: false
+            referencedRelation: "v_membership_mrr"
+            referencedColumns: ["tenant_id", "membership_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_pack_membership_id_fkey"
+            columns: ["tenant_id", "pack_membership_id"]
+            isOneToOne: false
+            referencedRelation: "v_membership_spans"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_pack_membership_id_fkey"
+            columns: ["tenant_id", "pack_membership_id"]
+            isOneToOne: false
+            referencedRelation: "v_mrr"
+            referencedColumns: ["tenant_id", "membership_id"]
           },
           {
             foreignKeyName: "attendance_tenant_id_person_id_fkey"
@@ -11092,6 +11140,70 @@ export type Database = {
       }
     }
     Views: {
+      v_access_flags: {
+        Row: {
+          access_code: string | null
+          attendance_id: string | null
+          checked_in_at: string | null
+          person_id: string | null
+          person_name: string | null
+          session_id: string | null
+          session_name: string | null
+          source: string | null
+          tenant_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_mrr_monthly"
+            referencedColumns: ["tenant_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_owner_dashboard"
+            referencedColumns: ["tenant_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_attendance_velocity"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_member_roster"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_people_search"
+            referencedColumns: ["tenant_id", "id"]
+          },
+        ]
+      }
       v_ai_usage: {
         Row: {
           cost_cents: number | null
@@ -13210,7 +13322,9 @@ export type Database = {
       kiosk_sessions: {
         Args: { p_person_ids: string[]; p_token: string }
         Returns: {
+          access_code: string
           already_in: boolean
+          blocked: boolean
           ends_at: string
           name: string
           person_id: string
@@ -13433,6 +13547,15 @@ export type Database = {
         Returns: string
       }
       rollback_import: { Args: { p_import_id: string }; Returns: Json }
+      roster_access: {
+        Args: { p_session_id: string }
+        Returns: {
+          allowed: boolean
+          code: string
+          detail: Json
+          person_id: string
+        }[]
+      }
       run_nl_report: { Args: { p_sql: string }; Returns: Json }
       save_afterschool_program: { Args: { p: Json }; Returns: string }
       schedule_stats: {

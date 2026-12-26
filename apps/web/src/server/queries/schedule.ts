@@ -84,13 +84,14 @@ export async function getClassSession(ctx: Ctx, id: string) {
     .maybeSingle();
   if (error) throw new Error(`getSession: ${error.message}`);
   if (!session) return null;
-  const [roster, comms] = await Promise.all([
+  const [roster, comms, access] = await Promise.all([
     ctx.supabase.from("v_class_roster").select("*").eq("session_id", id).order("last_name").order("first_name"),
     ctx.permissions.has("comms.send")
       ? ctx.supabase.from("communications").select("id, channel, status, to_address, created_at").eq("related_type", "class_session").eq("related_id", id).order("created_at", { ascending: false })
       : Promise.resolve({ data: [] }),
+    ctx.supabase.rpc("roster_access", { p_session_id: id }),
   ]);
-  return { session, roster: roster.data ?? [], communications: comms.data ?? [] };
+  return { session, roster: roster.data ?? [], communications: comms.data ?? [], access: new Map((access.data ?? []).map((a) => [a.person_id, a.code])) };
 }
 
 export async function listTemplates(ctx: Ctx) {

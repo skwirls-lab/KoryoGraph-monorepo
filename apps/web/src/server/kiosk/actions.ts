@@ -64,6 +64,9 @@ export interface KioskSession {
   startsAt: string;
   suggested: boolean;
   alreadyIn: boolean;
+  /** The desk should have a word (the tablet never says why). */
+  seeDesk: boolean;
+  blocked: boolean;
 }
 
 export async function kioskSessions(personIds: string[]): Promise<ActionResult<KioskSession[]>> {
@@ -73,7 +76,7 @@ export async function kioskSessions(personIds: string[]): Promise<ActionResult<K
   if (!ids.success) return fail("Invalid selection");
   const { data, error } = await createAnonClient().rpc("kiosk_sessions", { p_token: d.token, p_person_ids: ids.data });
   if (error) return fail("Couldn't load today's classes.");
-  return ok((data ?? []).map((r) => ({ personId: r.person_id, sessionId: r.session_id, name: r.name, startsAt: r.starts_at, suggested: r.suggested, alreadyIn: r.already_in })));
+  return ok((data ?? []).map((r) => ({ personId: r.person_id, sessionId: r.session_id, name: r.name, startsAt: r.starts_at, suggested: r.suggested, alreadyIn: r.already_in, seeDesk: r.access_code !== null, blocked: r.blocked })));
 }
 
 const items = z.array(z.object({ person_id: z.uuid(), session_id: z.uuid() })).min(1).max(10);
@@ -89,7 +92,7 @@ export async function kioskCheckIn(input: { householdId: string; pin: string | n
     : await client.rpc("kiosk_check_in_confirmed", { p_token: d.token, p_household_id: parsed.data.householdId, p_items: parsed.data.items });
   if (error) {
     logger().warn({ err: error.message }, "kiosk check-in failed");
-    return fail("Check-in didn't go through. Please see the front desk.");
+    return fail(error.message.includes("see the front desk") ? "Please see the front desk before class. They can check you in." : "Check-in didn't go through. Please see the front desk.");
   }
   return ok({ checkedIn: data ?? 0 });
 }

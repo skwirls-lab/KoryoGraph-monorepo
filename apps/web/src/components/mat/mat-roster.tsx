@@ -15,6 +15,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { cn } from "@koryo/ui/lib/utils";
 import { NoteForm } from "@/components/people/person-controls";
 import { AwardStripeButton, SignOffButton } from "@/components/progress/progress-actions";
+import { accessLabel, needsDecision } from "@/lib/access";
 import { enqueue, isNetworkError, pending as pendingItems, remove } from "@/lib/offline-queue";
 import { setAttendance } from "@/server/actions/attendance";
 import { searchPeople } from "@/server/actions/people";
@@ -128,6 +129,7 @@ export function MatRoster({ sessionId, rows, progress, canPromote, disabled }: {
                     {r.rank && r.rank.stripes ? ` · ${r.rank.stripes} stripe${r.rank.stripes === 1 ? "" : "s"}` : ""}
                     {r.allergies.length || r.injuryFlags.length ? <AlertTriangle aria-label="Has safety flags" className="size-3.5 text-warning" /> : null}
                   </span>
+                  {accessLabel(r.access) ? <span className={cn("mt-0.5 block text-xs font-medium", needsDecision(r.access) ? "text-warning" : "text-fg-secondary")}>{accessLabel(r.access)}</span> : null}
                 </span>
               </button>
               <button type="button" onClick={() => setCard(r)} aria-label={`Details for ${r.name}`} className="flex min-w-14 items-center justify-center border-l border-default text-fg-secondary hover:bg-elevated">

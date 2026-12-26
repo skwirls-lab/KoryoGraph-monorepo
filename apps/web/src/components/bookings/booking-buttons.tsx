@@ -12,6 +12,13 @@ export function BookButton({ sessionId, personId, full, label, size = "sm" }: { 
       onClick={() => start(async () => {
         const r = await bookSession({ sessionId, personId });
         if (!r.ok) return void toast.error(r.error);
+        if (r.data.creditCouldHelp) {
+          toast(r.data.creditCouldHelp, { duration: 12_000, action: { label: "Use a makeup credit", onClick: () => start(async () => {
+            const c = await bookSession({ sessionId, personId, useCredit: true });
+            if (c.ok) toast.success("Booked with a makeup credit"); else toast.error(c.error);
+          }) } });
+          return;
+        }
         toast.success(r.data.status === "waitlisted" ? `On the waitlist (#${r.data.waitlistPosition})` : "Booked");
       })}>
       {full ? "Join waitlist" : "Book"}

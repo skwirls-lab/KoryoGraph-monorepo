@@ -6,6 +6,7 @@ import { PageHeader } from "@koryo/ui/components/app/page-header";
 import { RankBadge } from "@koryo/ui/components/app/rank-badge";
 import { Badge } from "@koryo/ui/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@koryo/ui/components/ui/table";
+import { AccessBadge } from "@/components/schedule/access-badge";
 import { CancelBookingButton } from "@/components/bookings/booking-buttons";
 import { BookPersonDialog, CancelSessionDialog, CheckInSwitch, InstructorPicker, SessionNote } from "@/components/schedule/session-controls";
 import { requireSurfacePage } from "@/server/context";
@@ -19,7 +20,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const [data, staff] = await Promise.all([getClassSession(ctx, id), staffOptions(ctx)]);
   if (!data) notFound();
-  const { session: s, roster, communications } = data;
+  const { session: s, roster, communications, access } = data;
   const canManage = ctx.permissions.has("schedule.manage");
   const canAttend = ctx.permissions.has("attendance.write");
   const cancelled = s.status === "cancelled";
@@ -55,6 +56,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
                       <TableCell>
                         <Link href={`/desk/people/${r.person_id}`} className="font-medium text-fg">{r.display_name}</Link>
                         {r.allergies?.length ? <span className="ml-2 text-xs text-warning">allergy: {r.allergies.join(", ")}</span> : null}
+                        <AccessBadge code={access.get(r.person_id as string)} className="ml-2" />
                       </TableCell>
                       <TableCell>{r.rank_name ? <RankBadge name={r.rank_name} beltColor={r.belt_color ?? "#f5f5f5"} stripes={r.stripes ?? 0} stripesMax={r.stripes_max ?? 0} /> : <span className="text-fg-muted">—</span>}</TableCell>
                       <TableCell>

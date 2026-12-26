@@ -13,7 +13,7 @@ type Step =
   | { kind: "family"; family: KioskFamily; selected: string[] }
   | { kind: "pin"; family: KioskFamily; selected: string[]; message?: string }
   | { kind: "sessions"; family: KioskFamily; pin: string | null; sessions: KioskSession[]; chosen: Record<string, string>; unsigned: { personId: string; templateName: string }[] }
-  | { kind: "done"; names: string[] }
+  | { kind: "done"; names: string[]; seeDesk: string[] }
   | { kind: "staff"; staff: KioskStaff[] }
   | { kind: "staffPin"; member: KioskStaff; message?: string }
   | { kind: "staffDone"; name: string; action: "in" | "out"; at: string }
@@ -33,7 +33,7 @@ export function KioskApp({ info }: { info: { tenantName: string; locationName: s
   // Auto-reset after success (3 s) and after inactivity (60 s) so the next family starts clean.
   useEffect(() => {
     if (step.kind === "search") return;
-    const t = window.setTimeout(() => { setStep({ kind: "search" }); setQ(""); setResults([]); }, step.kind === "done" || step.kind === "staffDone" ? 3000 : 60_000);
+    const t = window.setTimeout(() => { setStep({ kind: "search" }); setQ(""); setResults([]); }, step.kind === "done" && step.seeDesk.length ? 6000 : step.kind === "done" || step.kind === "staffDone" ? 3000 : 60_000);
     return () => window.clearTimeout(t);
   }, [step]);
 
@@ -45,7 +45,8 @@ export function KioskApp({ info }: { info: { tenantName: string; locationName: s
       if (!r.ok) return setStep({ kind: "error", message: r.error });
       const chosen: Record<string, string> = {};
       for (const pid of selected) {
-        const s = r.data.find((x) => x.personId === pid && x.suggested && !x.alreadyIn) ?? r.data.find((x) => x.personId === pid && !x.alreadyIn);
+        const open = r.data.filter((x) => x.personId === pid && !x.alreadyIn && !x.blocked);
+        const s = open.find((x) => x.suggested) ?? open[0];
         if (s) chosen[pid] = s.sessionId;
       }
       setStep({ kind: "sessions", family, pin, sessions: r.data, chosen, unsigned: u.ok ? u.data : [] });
@@ -172,11 +173,11 @@ export function KioskApp({ info }: { info: { tenantName: string; locationName: s
                   {options.map((s) => {
                     const on = step.chosen[m.personId] === s.sessionId;
                     return (
-                      <button key={s.sessionId} type="button" disabled={s.alreadyIn} aria-pressed={on}
+                      <button key={s.sessionId} type="button" disabled={s.alreadyIn || s.blocked} aria-pressed={on}
                         onClick={() => setStep({ ...step, chosen: { ...step.chosen, [m.personId]: on ? "" : s.sessionId } })}
-                        className={cn("min-h-16 rounded-2xl border px-4 text-left", on ? "border-success bg-success/10" : "border-default bg-surface", s.alreadyIn && "opacity-60")}>
+                        className={cn("min-h-16 rounded-2xl border px-4 text-left", on ? "border-success bg-success/10" : "border-default bg-surface", (s.alreadyIn || s.blocked) && "opacity-60")}>
                         <span className="block font-semibold">{s.name}</span>
-                        <span className="text-sm text-fg-secondary">{timeOf(s.startsAt, info.timeZone)}{s.alreadyIn ? " · already checked in" : ""}</span>
+                        <span className="text-sm text-fg-secondary">{timeOf(s.startsAt, info.timeZone)}{s.alreadyIn ? " · already checked in" : s.blocked ? " · please see the front desk" : ""}</span>
                       </button>
                     );
                   })}
@@ -189,7 +190,9 @@ export function KioskApp({ info }: { info: { tenantName: string; locationName: s
               const items = Object.entries(step.chosen).filter(([, sid]) => sid).map(([person_id, session_id]) => ({ person_id, session_id }));
               const r = await kioskCheckIn({ householdId: step.family.householdId, pin: step.pin, items });
               if (!r.ok) return setStep({ kind: "error", message: r.error });
-              setStep({ kind: "done", names: step.family.members.filter((m) => step.chosen[m.personId]).map((m) => m.name) });
+              const flagged = new Set(step.sessions.filter((s) => s.seeDesk && step.chosen[s.personId] === s.sessionId).map((s) => s.personId));
+              const inNow = step.family.members.filter((m) => step.chosen[m.personId]);
+              setStep({ kind: "done", names: inNow.map((m) => m.name), seeDesk: inNow.filter((m) => flagged.has(m.personId)).map((m) => m.name) });
             })}>
             Check in
           </Button>
@@ -201,6 +204,7 @@ export function KioskApp({ info }: { info: { tenantName: string; locationName: s
           <CheckCircle2 aria-hidden className="size-24 text-success" />
           <h1 className="text-4xl font-bold">You&apos;re checked in!</h1>
           <p className="text-xl text-fg-secondary">{step.names.join(" & ")} — have a great class.</p>
+          {step.seeDesk.length ? <p className="rounded-2xl border border-warning/60 bg-warning/10 px-5 py-3 text-lg">{step.seeDesk.join(" & ")}: please stop by the front desk when you have a minute.</p> : null}
         </section>
       ) : null}
 
