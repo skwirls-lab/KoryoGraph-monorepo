@@ -1,0 +1,14 @@
+{
+  "note": "Hand-authored to the task schema (no OpenRouter key in the build environment). Numbers come from {{obs…}} placeholders filled with live tool results. Re-record with `npm run ai:record` when a key is available.",
+  "output": {
+    "type": "answer",
+    "text": "Your five quietest weekly classes over the last 8 weeks:\n{{obs.0.rows.0.list}}\n\nMerging or moving one frees an instructor hour. The Schedule page has suggested times based on demand.",
+    "citations": [
+      {
+        "kind": "report",
+        "id": "query",
+        "label": "Average check-ins per class, last 8 weeks"
+      }
+    ]
+  }
+}

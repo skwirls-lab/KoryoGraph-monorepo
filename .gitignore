@@ -24,7 +24,7 @@ coverage
 # Build Outputs
 .next/
 out/
-build
+/build
 dist
 
 
@@ -36,3 +36,11 @@ yarn-error.log*
 # Misc
 .DS_Store
 *.pem
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+tests/e2e/.auth/
+.next-audit/

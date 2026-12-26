@@ -1,0 +1,11 @@
+{
+  "note": "Hand-authored to the task schema (no OpenRouter key in the build environment). Numbers come from {{obs…}} placeholders filled with live tool results. Re-record with `npm run ai:record` when a key is available.",
+  "output": {
+    "type": "tool",
+    "tool": "query_data",
+    "args": {
+      "sql": "with r as (select person_id, name, rank, next_rank, classes_have, row_number() over (order by classes_have - classes_need desc, name) as n from v_belt_progress where ready_to_test) select count(*) as total, string_agg(case when n <= 10 then concat('- ', name, ': ', rank, ' to ', next_rank) end, '\n' order by n) as list from r",
+      "purpose": "students who meet every requirement for their next belt"
+    }
+  }
+}

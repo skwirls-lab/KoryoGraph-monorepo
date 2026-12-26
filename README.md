@@ -1,159 +1,49 @@
-# Turborepo starter
+# KoryoGraph
 
-This Turborepo starter is maintained by the Turborepo core team.
+Software for martial arts schools: a **Desk** for the front office, a **Mat** for instructors on a tablet, a
+**Home** app for families, and a **Kiosk** for check-in. It includes memberships and billing through Stripe
+Connect, attendance and belt progress, events and after-school, retail and POS, and a lead pipeline. On top
+of that sit AI agents that draft the work and leave the decisions to staff: copilot, drift detector, action
+board, natural-language reports, parent updates and technique feedback.
 
-## Using this example
+This is a working prototype built against a written spec (`KORYOGRAPH-BUILD.md`). Everything reads and writes a
+real Postgres database under row-level security. Services without keys (Stripe, OpenRouter, Resend, Twilio,
+web push) degrade visibly — the app says "not configured" — and are never faked.
 
-Run the following command:
+## Stack
+Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind 4 · Supabase (Postgres 17, Auth, Storage,
+RLS) · Stripe Connect · OpenRouter (AI) · Playwright · Vitest · Turborepo. One app in `apps/web`, domain
+packages in `packages/*`, schema in `supabase/migrations`.
 
-```sh
-npx create-turbo@latest
+## Run it locally
+Needs Node 22, Docker, and ~4 GB RAM for local Supabase.
+```bash
+npm install
+cp .env.example .env.local        # then fill the Supabase values from: npx supabase status -o env
+npm run db:start                  # local Supabase in Docker
+npm run db:reset -- --profile demo   # schema + the demo school "Ridgeline Taekwondo"
+npm run dev                       # http://localhost:3100
 ```
+Sign in as `owner@ridgelinetkd.demo` / `KoryoDemo!2026`. Other roles are in
+[docs/build/DEMO-ACCOUNTS.md](docs/build/DEMO-ACCOUNTS.md). Scheduled jobs run with `npm run jobs:tick`.
 
-## What's inside?
-
-This Turborepo includes the following packages/apps:
-
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo build
+## Test it
+```bash
+npm run check                     # typecheck + lint + unit tests
+npm run test:db                   # schema guards, RLS matrix, RPCs (needs local Supabase)
+npm run test:e2e                  # Playwright (needs `npm run dev`)
+npm run gate -- all               # the cumulative milestone gate CI runs (resets the local DB)
 ```
+The gate's result is the source of truth. Specs that need a real key (`@stripe`, `@ai-live`, `@email`) are
+reported as HANDOFF, never as passes.
 
-Without global `turbo`, use your package manager:
+## Deploy it
+Vercel (root `apps/web`, crons from `apps/web/vercel.json`) + a hosted Supabase project + Stripe, OpenRouter
+and optionally Resend/Twilio. Step-by-step with every value: [docs/HANDOFF.md](docs/HANDOFF.md). Operating
+it — jobs, webhooks, Stripe Connect, AI budgets, backups: [docs/RUNBOOK.md](docs/RUNBOOK.md). After deploying,
+`npm run smoke:live` checks it against the real services.
 
-```sh
-cd my-turborepo
-npx turbo build
-npm dlx turbo build
-npm exec turbo build
-```
-
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo build --filter=docs
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo build --filter=docs
-npm exec turbo build --filter=docs
-npm exec turbo build --filter=docs
-```
-
-### Develop
-
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo dev
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo dev
-npm exec turbo dev
-npm exec turbo dev
-```
-
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-npm exec turbo dev --filter=web
-npm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-npm exec turbo login
-npm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-npm exec turbo link
-npm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+## Where things are
+- [KORYOGRAPH-BUILD.md](KORYOGRAPH-BUILD.md) — the spec · [docs/build/PROGRESS.md](docs/build/PROGRESS.md) — build log and gates · [docs/build/DECISIONS.md](docs/build/DECISIONS.md) — every deviation, with reasons
+- [docs/SECURITY-REVIEW.md](docs/SECURITY-REVIEW.md) — security checklist and open findings
+- [CLAUDE.md](CLAUDE.md) — conventions for anyone (or any agent) changing the code
