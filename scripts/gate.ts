@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { loadEnv, repoRoot } from "./lib/env";
 
@@ -66,11 +66,19 @@ if (level >= 1 && demoSeedReady) {
   steps.push({ name: "seed invariants", cmd: "npx vitest run --project seed" });
 }
 if (level >= MILESTONES.indexOf("m4")) steps.push({ name: "AI transport is fixture for e2e", cmd: "npx tsx scripts/check-ai-transport.ts" });
-steps.push({
-  name: `e2e (${e2eDirs.map((d) => path.basename(d)).join(", ")})`,
-  cmd: `npx playwright test ${e2eDirs.join(" ")}${grepInvert}`,
-  env: level >= MILESTONES.indexOf("m4") ? { AI_TRANSPORT: "fixture" } : undefined,
-});
+// A few spec files at a time, each with its own dev server: one server for the whole suite keeps every compiled page
+// in memory and outgrows a 16 GB machine.
+const E2E_FILES_PER_SERVER = 5;
+const specs = e2eDirs.flatMap((d) => readdirSync(path.join(repoRoot, d)).filter((f) => f.endsWith(".spec.ts")).sort().map((f) => `${d}/${f}`));
+for (let i = 0; i < specs.length; i += E2E_FILES_PER_SERVER) {
+  const files = specs.slice(i, i + E2E_FILES_PER_SERVER);
+  steps.push({
+    name: `e2e ${i / E2E_FILES_PER_SERVER + 1}/${Math.ceil(specs.length / E2E_FILES_PER_SERVER)} (${files[0]?.replace("tests/e2e/", "")} …)`,
+    // Everything in a group may be held back for want of a key; that isn't a failure.
+    cmd: `npx playwright test ${files.join(" ")}${grepInvert} --pass-with-no-tests`,
+    env: level >= MILESTONES.indexOf("m4") ? { AI_TRANSPORT: "fixture" } : undefined,
+  });
+}
 if (demoWalkthrough) {
   steps.push({
     name: "§6 demo walkthrough (fresh demo reset)",

@@ -61,6 +61,12 @@ test.describe("@m4 growth agents", () => {
 
     await page.goto("/desk/inbox/approvals?kind=parent_narrative");
     const card = page.getByRole("article", { name: "This week for Maya" });
+    // Updates come 25 at a time; hers may be further down.
+    const more = page.getByRole("button", { name: /^Show \d+ more/ });
+    await expect(page.getByRole("article").first()).toBeVisible();
+    while (!(await card.isVisible()) && (await more.isVisible())) await more.click();
+    await expect(card).toContainText(item?.body ?? "");
+    await card.getByRole("button", { name: "Edit" }).click();
     const text = card.getByRole("textbox", { name: /Shown to the family on Home/ });
     await expect(text).toHaveValue(item?.body ?? "");
     const edited = `${item?.body ?? ""} See you Saturday!`;

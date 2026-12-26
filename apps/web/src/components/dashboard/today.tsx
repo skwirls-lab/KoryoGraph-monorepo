@@ -17,7 +17,7 @@ export function NeedsYou({ items }: { items: TodayItem[] }) {
             return (
               <li key={i.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3">
                 <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-full", i.urgent ? "bg-brand text-brand-foreground" : "bg-elevated text-fg-secondary")}><Icon className="size-5" /></span>
-                <div className="min-w-48 flex-1"><p className="font-medium">{i.title}</p><p className="text-sm text-fg-secondary">{i.detail}</p></div>
+                <div className="min-w-48 flex-1"><p className="font-medium">{i.title}</p><p className="text-sm text-fg-secondary">{i.detail}{i.more ? <> <Link href={i.more.href}>{i.more.label}</Link></> : null}</p></div>
                 <Button asChild size="sm" variant={i.urgent ? "default" : "outline"}><Link href={i.href} aria-label={`${i.action}: ${i.title}`}>{i.action}</Link></Button>
               </li>
             );

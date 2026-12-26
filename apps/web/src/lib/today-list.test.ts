@@ -23,4 +23,9 @@ describe("todayList", () => {
     expect(sinceWords("2026-12-26T14:59:50Z", now)).toBe("1 minute");
     expect(sinceWords("2026-12-23T15:00:00Z", now)).toBe("3 days");
   });
+  it("never says cards are being retried when Stripe isn't connected", () => {
+    const detail = (ready: boolean) => todayList({ failed_payments: { n: 1, cents: 14900 } }, now, money, ready)[0]?.detail;
+    expect(detail(true)).toContain("Cards are retried");
+    expect(detail(false)).toContain("Card retries need Stripe");
+  });
 });

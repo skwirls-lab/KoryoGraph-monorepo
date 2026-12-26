@@ -60,7 +60,7 @@ test.describe("@m1 documents & waivers", () => {
 
     await owner.reload();
     await expect(unsigned.getByRole("listitem", { name: `Maya Cooper: ${docName}` })).toHaveCount(0);
-    expect(await unsigned.getByRole("listitem").count()).toBe(before - 1);
+    await expect(unsigned.getByRole("listitem")).toHaveCount(before - 1);
 
     // Version 2 → the family is prompted again.
     await owner.goto("/desk/documents");

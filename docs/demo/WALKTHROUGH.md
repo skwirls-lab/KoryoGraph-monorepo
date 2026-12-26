@@ -5,11 +5,11 @@ by the test at that step. AI results come from recorded dev fixtures (no OpenRou
 and are labelled "dev fixture" in the app. **HANDOFF** marks a step whose live part needs a key this run didn't
 have — see [docs/HANDOFF.md](../HANDOFF.md).
 
-Run: 2026-09-23 08:27 UTC · Stripe not configured
+Run: 2026-12-26 15:48 UTC · Stripe not configured
 
-## 01. Desk dashboard: live counts — PASS
+## 01. Desk opens on Today: what needs a person, today's classes, live counts — PASS
 
-![Desk dashboard: live counts](screenshots/01-dashboard.png)
+![Desk opens on Today: what needs a person, today's classes, live counts](screenshots/01-dashboard.png)
 
 ## 02. People → search "Cooper" → the household with two kids — PASS
 
@@ -23,9 +23,9 @@ Run: 2026-09-23 08:27 UTC · Stripe not configured
 
 ![Schedule → tonight's Youth Taekwondo session: booked and waitlisted](screenshots/03-session.png)
 
-## 04. Mat: 5 checked in, a stripe and "Shoulder grab" signed off for Leo — PASS
+## 04. Mat: 5 checked in, a stripe and "Speed break" signed off for Leo — PASS
 
-![Mat: 5 checked in, a stripe and "Shoulder grab" signed off for Leo](screenshots/04-mat.png)
+![Mat: 5 checked in, a stripe and "Speed break" signed off for Leo](screenshots/04-mat.png)
 
 ## 05. Kiosk: Maya checks in with the family PIN — PASS
 
@@ -87,9 +87,9 @@ Without Twilio keys the Outbox holds the SMS as "no provider" — real sending i
 
 ![Approvals: the drafted text approved and queued to the Outbox](screenshots/11b-copilot-approved.png)
 
-## 12. Drift Detector: 7 at risk, Riley #1 with the reasons — PASS
+## 12. Drift Detector: 14 at risk, Riley #1 with the reasons — PASS
 
-![Drift Detector: 7 at risk, Riley #1 with the reasons](screenshots/12-drift.png)
+![Drift Detector: 14 at risk, Riley #1 with the reasons](screenshots/12-drift.png)
 
 ## 12b. …the drafted check-in for Riley's family approved — PASS
 

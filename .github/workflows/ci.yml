@@ -16,7 +16,8 @@ jobs:
     timeout-minutes: 60
     services:
       stripe-mock:
-        image: stripe/stripe-mock:latest
+        # The digest scripts/stripe-mock.ts uses: "latest" follows Stripe API versions newer than our library speaks.
+        image: stripe/stripe-mock@sha256:90e2cb49557449a5da30d19f08780667b97a292862b017d56e1276adc5c63587
         ports:
           - 12111:12111
     env:

@@ -37,8 +37,8 @@ test.describe("@m4 drift detector", () => {
     for (const h of high) expect(h.factors.some((f) => f === "attendance_drop" || f === "absent")).toBe(true);
 
     await page.goto("/desk");
-    const card = page.getByRole("link", { name: /At risk/ });
-    await expect(card).toContainText(String(high.length));
+    const card = page.getByRole("link", { name: `See all ${high.length} at risk` });
+    await expect(card).toBeVisible();
     await card.click();
     await page.waitForURL(/risk=high/);
     const list = page.getByRole("list", { name: "Students at risk" });

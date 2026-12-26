@@ -10,6 +10,7 @@ import { PageHeader } from "@koryo/ui/components/app/page-header";
 import { StatCard } from "@koryo/ui/components/app/stat-card";
 import { todayList, type DeskToday } from "@/lib/today-list";
 import { requireSurfacePage } from "@/server/context";
+import { readyStripe } from "@/server/payments/stripe";
 import { locationScope } from "@/server/queries/locations";
 import { todaySessions } from "@/server/queries/mat";
 import { staffOptions } from "@/server/queries/schedule";
@@ -28,14 +29,16 @@ export default async function DeskDashboard() {
   const canBilling = ctx.modules.has("billing") && ctx.permissions.has("billing.read");
   const now = new Date();
   const month = new Intl.DateTimeFormat("en-CA", { timeZone: ctx.tz }).format(now).slice(0, 7) + "-01";
-  const [{ data: d }, { data: todayRaw }, sessions, staff, scope, { data: mrr }] = await Promise.all([
+  const [{ data: d }, { data: todayRaw }, sessions, staff, scope, { data: mrr }, stripe] = await Promise.all([
     ctx.supabase.from("v_owner_dashboard").select("*").eq("tenant_id", ctx.tenantId).maybeSingle(),
     ctx.supabase.rpc("desk_today"),
     todaySessions(ctx),
     staffOptions(ctx),
     locationScope(ctx),
     canBilling ? ctx.supabase.from("v_mrr_monthly").select("mrr_cents").eq("month", month).maybeSingle() : Promise.resolve({ data: null }),
+    canBilling ? readyStripe(ctx) : Promise.resolve(null),
   ]);
+  const cardsReady = Boolean(stripe && "stripe" in stripe);
   const today = (todayRaw ?? {}) as DeskToday;
   const money = (c: number) => formatMoney(Math.round(c / 100) * 100, ctx.currency).replace(/\.00$/, "");
   const who = new Map(staff.map((x) => [x.id, x.name]));
@@ -49,7 +52,7 @@ export default async function DeskDashboard() {
     <>
       <PageHeader title="Today" description={now.toLocaleDateString("en-US", { timeZone: ctx.tz, weekday: "long", month: "long", day: "numeric" })} actions={<Link href="/desk/reports" className="text-sm">All reports</Link>} />
       <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
-        <NeedsYou items={todayList(today, now, money)} />
+        <NeedsYou items={todayList(today, now, money, cardsReady)} />
         <TodayClasses classes={classes} />
       </div>
       <section aria-label="Key numbers" className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">

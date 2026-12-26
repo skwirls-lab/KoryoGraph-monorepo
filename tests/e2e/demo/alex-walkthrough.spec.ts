@@ -59,14 +59,17 @@ test.describe("@demo Alex walkthrough (§6)", () => {
     };
 
     // ---------------------------------------------------------------- Part 1: parity
-    await test.step("1. Desk dashboard with live counts", async () => {
+    await test.step("1. Today: what needs a person, today's classes, live counts", async () => {
       await desk.goto("/desk");
-      for (const label of ["Active students", "Attendance this week", "At risk", "Trials", "MRR", "Past due", "Next test", "Low stock"]) {
-        await expect(desk.getByRole("link", { name: new RegExp(`^${label}`) }).first()).toBeVisible();
-      }
+      const needs = desk.getByRole("region", { name: "Needs you today" });
+      for (const label of [/^Call \d+ new lead|^Call /, /didn't go through/, /drifting away/, /low/]) await expect(needs.getByRole("listitem").filter({ hasText: label }).first()).toBeVisible();
+      await expect(needs.getByRole("link", { name: /^See all \d+ at risk/ })).toBeVisible();
+      await expect(desk.getByRole("region", { name: "Classes today" })).toBeVisible();
+      const numbers = desk.getByRole("region", { name: "Key numbers" });
+      for (const label of ["Active students", "Attendance this week", "Monthly recurring", "Past due"]) await expect(numbers).toContainText(label);
       const [{ n: active } = { n: 0 }] = await sql<{ n: number }[]>`select count(*)::int as n from people where tenant_id = ${R} and status = 'active' and 'student' = any (type_flags) and archived_at is null`;
-      await expect(desk.getByRole("link", { name: /^Active students/ })).toContainText(String(active));
-      await shot(desk, "01", "dashboard", "Desk dashboard: live counts");
+      await expect(numbers).toContainText(`Active students${active}`);
+      await shot(desk, "01", "dashboard", "Desk opens on Today: what needs a person, today's classes, live counts");
     });
 
     await test.step("2. People → Cooper household → profile", async () => {
@@ -174,6 +177,7 @@ test.describe("@demo Alex walkthrough (§6)", () => {
     await test.step("8. POS: a uniform in the size on file, cash", async () => {
       const [{ n: before } = { n: 0 }] = await sql<{ n: number }[]>`select coalesce(sum(l.on_hand), 0)::int as n from inventory_levels l join product_variants v on v.id = l.variant_id where v.tenant_id = ${R} and v.sku = 'DOBOK-1'`;
       await desk.goto("/desk/pos");
+      await expect(desk.getByText(/Cash drawer (open|closed)/i).first()).toBeVisible();
       if (await desk.getByRole("button", { name: "Open drawer" }).count()) {
         await desk.getByRole("button", { name: "Open drawer" }).click();
         await desk.getByLabel("Starting cash").fill("100");
@@ -294,7 +298,7 @@ test.describe("@demo Alex walkthrough (§6)", () => {
     await test.step("12. Drift Detector: At risk → Riley #1 with reasons → approve outreach", async () => {
       const [{ n: high } = { n: 0 }] = await sql<{ n: number }[]>`select count(*)::int as n from v_risk_latest where tenant_id = ${R} and level = 'high'`;
       await desk.goto("/desk");
-      const atRisk = desk.getByRole("link", { name: /^At risk/ });
+      const atRisk = desk.getByRole("link", { name: /^See all \d+ at risk/ });
       await expect(atRisk).toContainText(String(high));
       await atRisk.click();
       const first = desk.getByRole("list", { name: "Students at risk" }).getByRole("listitem").first();

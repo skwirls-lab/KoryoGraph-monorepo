@@ -260,7 +260,7 @@ export function PosRegister(props: {
               return (
                 <li key={s.name} className="flex items-center gap-2">
                   <span className="flex-1">{s.name}: uniform {s.uniformSize}{s.beltSize ? `, belt ${s.beltSize}` : ""}</span>
-                  {uniform ? <Button size="sm" variant="outline" onClick={() => add(uniform)}>Add {uniform.name.toLowerCase()} ({s.uniformSize}) for {s.name}</Button> : null}
+                  {uniform ? <Button size="sm" variant="outline" onClick={() => add(uniform)}>Add {uniform.name.split("(")[0]?.trim().toLowerCase()} ({s.uniformSize}) for {s.name}</Button> : null}
                 </li>
               );
             })}
