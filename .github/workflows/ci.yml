@@ -36,7 +36,13 @@ jobs:
         run: npm ci
 
       - name: Start local Supabase
-        run: npx supabase start
+        # The tests don't use these services; fewer images also means fewer registry rate limits.
+        run: |
+          for wait in 30 60 0; do
+            npx supabase start -x studio,logflare,vector,edge-runtime,postgres-meta && exit 0
+            [ "$wait" = 0 ] && exit 1
+            sleep "$wait"
+          done
 
       - name: Write .env.local from the local stack
         run: |

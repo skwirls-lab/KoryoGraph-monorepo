@@ -84,7 +84,8 @@ test.describe("@m1 kiosk", () => {
     // The kiosk suggests the class she's booked into. When the demo's own class is today, that's the one; pick this one.
     const [booked] = await sql<{ n: number }[]>`select count(*)::int as n from public.bookings b join public.class_sessions s on s.id = b.session_id
       where b.person_id = ${P("maya-cooper")} and b.status = 'booked' and (s.starts_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date`;
-    if (booked?.n) await pick.click();
+    await expect(pick).toBeVisible();
+    if (booked?.n && (await pick.getAttribute("aria-pressed")) !== "true") await pick.click();
     await expect(pick).toHaveAttribute("aria-pressed", "true");
     // Only this spec's class: Maya can have other classes today (the demo's "tonight", other specs' classes).
     for (const other of await page.getByRole("group", { name: "Maya Cooper" }).getByRole("button", { pressed: true }).all()) {
