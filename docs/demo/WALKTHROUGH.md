@@ -5,7 +5,7 @@ by the test at that step. AI results come from recorded dev fixtures (no OpenRou
 and are labelled "dev fixture" in the app. **HANDOFF** marks a step whose live part needs a key this run didn't
 have — see [docs/HANDOFF.md](../HANDOFF.md).
 
-Run: 2026-12-26 15:48 UTC · Stripe not configured
+Run: 2026-12-26 16:37 UTC · Stripe not configured
 
 ## 01. Desk opens on Today: what needs a person, today's classes, live counts — PASS
 
@@ -23,17 +23,15 @@ Run: 2026-12-26 15:48 UTC · Stripe not configured
 
 ![Schedule → tonight's Youth Taekwondo session: booked and waitlisted](screenshots/03-session.png)
 
-## 04. Mat: 5 checked in, a stripe and "Speed break" signed off for Leo — PASS
+## 04. Mat: 5 checked in, a stripe and "Crescent kick (outside)" signed off for Leo — PASS
 
-![Mat: 5 checked in, a stripe and "Speed break" signed off for Leo](screenshots/04-mat.png)
+![Mat: 5 checked in, a stripe and "Crescent kick (outside)" signed off for Leo](screenshots/04-mat.png)
 
-## 05. Kiosk: Maya checks in with the family PIN — PASS
+## 05. Kiosk: Maya has no class today — SKIP
 
-![Kiosk: Maya checks in with the family PIN](screenshots/05-kiosk.png)
+The kiosk only offers today's classes and Maya has none on this weekday.
 
-## 05b. …and she's present on the Mat roster — PASS
-
-![…and she's present on the Mat roster](screenshots/05b-mat-kiosk.png)
+![Kiosk: Maya has no class today](screenshots/05-kiosk.png)
 
 ## 06. Home: Leo's new stripe and requirements progress — PASS
 
@@ -87,9 +85,9 @@ Without Twilio keys the Outbox holds the SMS as "no provider" — real sending i
 
 ![Approvals: the drafted text approved and queued to the Outbox](screenshots/11b-copilot-approved.png)
 
-## 12. Drift Detector: 14 at risk, Riley #1 with the reasons — PASS
+## 12. Drift Detector: 10 at risk, Riley #1 with the reasons — PASS
 
-![Drift Detector: 14 at risk, Riley #1 with the reasons](screenshots/12-drift.png)
+![Drift Detector: 10 at risk, Riley #1 with the reasons](screenshots/12-drift.png)
 
 ## 12b. …the drafted check-in for Riley's family approved — PASS
 

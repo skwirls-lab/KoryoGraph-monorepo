@@ -193,7 +193,13 @@ export async function seedTraining(ctx: SeedContext, rng: Rng, now: Date, progra
     if (upcoming && !teamProgram) {
       const share = Math.min(1, classesSince / Math.max(1, upcoming.minClasses));
       for (const skill of upcoming.skillIds) {
-        if (rng.chance(share * 0.85)) signoffs.push({ id: sid(`signoff:${enrollmentId}:${skill}`), tenant_id: tid(), enrollment_id: enrollmentId, skill_id: skill, signed_off_at: new Date(now.getTime() - rng.int(1, 40) * DAY).toISOString(), by_user_id: user(rng.pick([I1, I2, I4])), source: "manual" });
+        const signed = rng.chance(share * 0.85);
+        // The Cooper kids always have one skill left to sign off (the walkthrough signs it), even one an earlier belt shares.
+        if (COOPERS.has(s.id) && skill === upcoming.skillIds.at(-1)) {
+          for (let k = signoffs.length - 1; k >= 0; k--) if (signoffs[k]?.enrollment_id === enrollmentId && signoffs[k]?.skill_id === skill) signoffs.splice(k, 1);
+          continue;
+        }
+        if (signed) signoffs.push({ id: sid(`signoff:${enrollmentId}:${skill}`), tenant_id: tid(), enrollment_id: enrollmentId, skill_id: skill, signed_off_at: new Date(now.getTime() - rng.int(1, 40) * DAY).toISOString(), by_user_id: user(rng.pick([I1, I2, I4])), source: "manual" });
       }
     }
     enrollments.push({
