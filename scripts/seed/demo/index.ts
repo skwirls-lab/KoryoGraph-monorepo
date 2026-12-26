@@ -35,13 +35,16 @@ export async function seedDemo(ctx: SeedContext): Promise<void> {
     // Sizes on file for the Cooper kids (§6 step 8: the POS suggests the right uniform).
     await sql`update public.people set uniform_size = '1', belt_size = '1' where id = ${sid("person:ridgeline:maya-cooper")}`;
     await sql`update public.people set uniform_size = '2', belt_size = '2' where id = ${sid("person:ridgeline:leo-cooper")}`;
-    // The Drift Detector story (§6 step 12): Riley hurt a knee sparring about four weeks ago and hasn't been
+    // The Drift Detector story (§6 step 12): Riley hurt a knee sparring about a month ago and hasn't been
     // back since — after two months of already coming less often (the "decaying" profile).
     const riley = sid("person:ridgeline:riley-adams");
-    await sql`delete from public.attendance where person_id = ${riley} and checked_in_at > ${new Date(now.getTime() - 26 * 86_400_000)}`;
+    await sql`delete from public.attendance where person_id = ${riley} and checked_in_at > ${new Date(now.getTime() - 32 * 86_400_000)}`;
     await sql`insert into public.notes (id, tenant_id, person_id, kind, body, source, by_user_id, created_at)
       values (${sid("note:riley-adams:knee")}, ${sid("tenant:ridgeline")}, ${riley}, 'injury', 'Sore left knee after sparring; sat out the last drills. Check in with the family before the next class.', 'manual',
               ${sid("user:instructor@ridgelinetkd.demo")}, ${new Date(now.getTime() - 27 * 86_400_000)}) on conflict (id) do nothing`;
+    await sql`insert into public.notes (id, tenant_id, person_id, kind, body, source, by_user_id, created_at)
+      values (${sid("note:riley-adams:call")}, ${sid("tenant:ridgeline")}, ${riley}, 'behavior', 'Dad says the knee is fine now but Riley is nervous about sparring again.', 'manual',
+              ${sid("user:frontdesk@ridgelinetkd.demo")}, ${new Date(now.getTime() - 12 * 86_400_000)}) on conflict (id) do nothing`;
     await seedExtras(ctx, rng, now, people);
     ctx.log("documents, PINs, conversations, outbox, certifications");
     const money = await seedMoney(ctx, rng, now, people);

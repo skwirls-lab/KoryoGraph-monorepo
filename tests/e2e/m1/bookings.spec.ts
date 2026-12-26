@@ -15,6 +15,8 @@ let sessionId = "";
 test.beforeAll(async () => {
   const [p] = await sql<{ id: string }[]>`insert into public.programs (tenant_id, name, slug) values (${R}, ${`Booking Program ${tag}`}, ${`booking-${tag}`}) returning id`;
   programId = p?.id ?? "";
+  // Their plans cover it: booking a program outside the plan is refused.
+  await sql`update public.membership_plans set program_ids = program_ids || ${programId}::uuid where tenant_id = ${R} and cardinality(program_ids) > 0`;
   for (const k of ["maya-cooper", "leo-cooper", "riley-adams"]) {
     await sql`insert into public.enrollments (tenant_id, person_id, program_id) values (${R}, ${P(k)}, ${programId})`;
   }
@@ -29,6 +31,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await sql`delete from public.communications where related_id = ${sessionId}`;
   await sql`delete from public.class_sessions where id = ${sessionId}`;
+  await sql`update public.membership_plans set program_ids = array_remove(program_ids, ${programId}::uuid) where tenant_id = ${R}`;
   await sql`delete from public.programs where id = ${programId}`;
 });
 

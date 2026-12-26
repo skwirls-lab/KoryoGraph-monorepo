@@ -782,3 +782,53 @@ Append-only. Each entry: date, task, what the spec said, what was done, why.
 - **Testing numbers:** the seed's auto-roster reads 14 eligible / 17 almost, not the script's 6 almost
   (ADR-0029).
 - `devIndicators: false` keeps the Next dev badge out of the screenshots.
+
+## ADR-0048 — After the review: rules are enforced, families are protected, staff see what to do (R1.01–R1.06)
+A critical review after M5 found places where the app looked finished but didn't hold up in a real school. This
+round fixes those that need no Stripe, OpenRouter or Twilio key. Live card payments, live AI and real texts are
+**still unverified**; see docs/HANDOFF.md.
+
+- **Membership rules live in the database.** `app.attendance_access()` gives one answer (ok, weekly limit, pack
+  empty, on hold, program not in the plan…) to the kiosk, the Mat, the Desk and booking. A school chooses whether
+  the kiosk warns (default) or stops; families booking for themselves are always held to their plan. Class packs
+  count down on check-in and come back when a check-in is removed.
+- **Money jobs survive a crash.** Autopay picks up any unpaid invoice from the last few days, one school's failure
+  doesn't stop the others, and the "payment failed" notice waits for the retry. Billing, dunning, exports and
+  reports read past PostgREST's 1,000-row page.
+- **Texting is per school.** Each school has its own number; STOP and START work; a reply to a text goes back as a
+  text (it used to go out as an email). Answering someone who texted first needs no form, but STOP always wins.
+- **Children's media has an end date.** Class audio, practice clips and transcripts are deleted on each school's
+  schedule, AI logs no longer hold audio or images, and OpenRouter is asked for providers that keep nothing.
+- **Instructors talk, rather than record children.** The post-class board is fed by the instructor's own voice
+  note by default. Recording a whole class is still there, behind its own choice.
+- **Desk opens on Today:** what needs a person now, with one button each, then today's classes. Search covers
+  people, families and invoices.
+- **A roster starts with who is expected** (booked, or came to this weekly class in the last five weeks), not
+  everyone whose belt fits.
+
+## ADR-0049 — The copilot reads the whole school through the report door
+- `query_data` runs one SELECT as `nl_reader` over 22 `nl.*` views: read-only, 5 seconds, this school only, and
+  each view checks the caller's own permission and the school's module. A contract test compares the columns the
+  model is told about with the real views.
+- Answers still quote results through `{{obs…}}` placeholders. A conversation remembers the results behind its
+  last answers, so "text those families" works.
+- It can now suggest a to-do (`copilot_task`). Like messages, it does nothing until approved.
+- Tool results and texts from strangers are treated as information, never instructions. That is a prompt rule;
+  what actually limits the damage is that every action waits for a person.
+
+## ADR-0050 — Front desk agent for leads
+- A lead's text gets a drafted reply within a minute: from the school's own documents, offering only real classes
+  with room, booking the one they pick. **Default: every reply waits for approval.** Settings → AI can turn it off
+  or let it send by itself.
+- `checkLeadReply()` is code, not a prompt: health, injury, refund, complaint and "let me talk to a person" always
+  go to staff; a price must appear in the school's documents; no links; no "you're booked" without a booking.
+- Automatic replies say they're automated, stop after six a day per conversation, never go out from recorded dev
+  examples, and never answer over a newer message.
+
+## ADR-0051 — Forecasts, win-backs and evals
+- The belt forecast is arithmetic, not AI (`packages/eligibility`): classes and time left at the student's pace over
+  the last eight weeks. Skills and the instructor's OK are listed, never predicted.
+- Days the school was closed, and agreed holds, no longer count towards "drifting away".
+- Each approved win-back message is followed up: did they train again within 21 days?
+- `npm run ai:eval` now includes cases with a right answer. Each case carries a good and a bad sample, so the
+  checks themselves are unit-tested without a key.

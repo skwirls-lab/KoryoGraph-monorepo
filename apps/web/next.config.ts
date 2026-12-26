@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
   experimental: {
     // forbidden() → real 403 pages for surface authorisation.
     authInterrupts: true,
+    // The dev server otherwise keeps about 1 GB per compiled page and dies partway through the browser suite.
+    turbopackMemoryEviction: "full",
     // Document vault uploads go through server actions.
     serverActions: { bodySizeLimit: "12mb" },
   },

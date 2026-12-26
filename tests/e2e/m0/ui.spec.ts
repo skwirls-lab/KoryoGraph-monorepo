@@ -17,7 +17,8 @@ for (const theme of ["koryo-red", "light"] as const) {
       await expect(page.getByRole("region", { name: `Theme ${t}` })).toBeVisible();
     }
 
-    await page.screenshot({ path: testInfo.outputPath(`dev-ui-${theme}.png`), fullPage: true });
+    // caret: "initial" — hiding the caret restyles inputs, which React reports as a mismatch if it is still hydrating.
+    await page.screenshot({ path: testInfo.outputPath(`dev-ui-${theme}.png`), fullPage: true, caret: "initial" });
     expect(errors, errors.join("\n")).toEqual([]);
   });
 }

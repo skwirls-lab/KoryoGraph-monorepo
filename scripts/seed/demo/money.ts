@@ -192,6 +192,9 @@ export async function seedMoney(ctx: SeedContext, rng: Rng, now: Date, people: D
   let creditNote = (await sql<{ value: number }[]>`select coalesce((select value from public.tenant_counters where tenant_id = ${t} and name = 'credit_note'), 0)::int as value`)[0]?.value ?? 0;
   let failed = 0;
   const suspended = new Set<string>();
+  // One failed card at each step of the reminders, whatever day the demo is seeded.
+  const ago = (inv: { due: string }) => Math.round((toUtc(today) - toUtc(inv.due)) / DAY);
+  const mustFail = new Set([[1, 2], [3, 6], [7, 10]].map(([a, b]) => invoices.find((i) => i.household !== sid("household:ridgeline:cooper") && pmOf.get(i.household) && i.lines.totalCents > 0 && ago(i) >= (a ?? 0) && ago(i) <= (b ?? 0))?.id));
   for (const inv of invoices) {
     invoiceNo++;
     const extraLines: { kind: string; description: string; total: number }[] = [];
@@ -199,7 +202,8 @@ export async function seedMoney(ctx: SeedContext, rng: Rng, now: Date, people: D
     const method = pmId ? "card" : rng.weighted<string>([["cash", 4], ["check", 3], ["external", 1]]);
     const daysAgo = Math.round((toUtc(today) - toUtc(inv.due)) / DAY);
     // Card autopay failures: ~4% of all payments overall; recent ones are still in dunning (stages 1–3).
-    const fails = method === "card" && rng.chance(daysAgo >= 0 && daysAgo <= 10 ? 0.3 : FAIL_RATE / 0.72);
+    const unlucky = method === "card" && rng.chance(daysAgo >= 0 && daysAgo <= 10 ? 0.3 : FAIL_RATE / 0.72);
+    const fails = unlucky || mustFail.has(inv.id);
     const total = inv.lines.totalCents;
     if (total > 0) {
       if (fails) {

@@ -43,7 +43,7 @@ test.describe("@m4 action board", () => {
   test("upload the class audio → transcribed → board → approve all: 9 check-ins, 3 sign-offs, 1 task; the unsure row needs a tick", async ({ page, request }) => {
     test.setTimeout(120_000);
     await page.goto(`/mat/session/${AB.session}`);
-    const panel = page.getByRole("region", { name: "After class: action board" });
+    const panel = page.getByRole("region", { name: "After class: talk it through" });
     await expect(panel).toBeVisible();
     await panel.getByText("Record a whole class instead").click();
     await panel.locator('input[type="file"]').setInputFiles(path.join(process.cwd(), "tests/fixtures/audio/class-short.wav"));
@@ -78,7 +78,7 @@ test.describe("@m4 action board", () => {
     await sql`insert into people (id, tenant_id, first_name, last_name, dob, type_flags, status) values (${KID}, ${R}, 'Kid', 'Boardtest', current_date - interval '9 years', '{student}', 'active') on conflict (id) do nothing`;
     await sql`insert into enrollments (tenant_id, person_id, program_id, current_rank_id) values (${R}, ${KID}, ${AB.program}, ${AB.rank1})`;
     await page.goto(`/mat/session/${AB.session}`);
-    const panel = page.getByRole("region", { name: "After class: action board" });
+    const panel = page.getByRole("region", { name: "After class: talk it through" });
     await expect(panel.getByRole("button", { name: "Start talking" })).toBeEnabled();
     await panel.getByText("Record a whole class instead").click();
     await expect(panel).toContainText("no AI-processing consent for Kid Boardtest");

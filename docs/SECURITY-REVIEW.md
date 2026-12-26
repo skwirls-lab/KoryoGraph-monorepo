@@ -31,7 +31,7 @@ Executed 2026-09-25 against commit-in-progress on `claude/koryograph-build`. Aut
 | F1 | The browser Supabase client imported the shared env module, so the *name* `SUPABASE_SERVICE_ROLE_KEY` (in a validation message) shipped to the client. No value leaked. | Low | **Fixed** — public and service env split (`public-env.ts` / `service-env.ts`, the latter `server-only`) |
 | F2 | Supabase Auth allowed 6-character passwords (the app's forms require 8). | Low | **Fixed** in `supabase/config.toml` (8); set the same in the hosted project (HANDOFF) |
 | F3 | Local auth rate limits are loose (for tests). | Medium in production | **HANDOFF** — set production limits in the Supabase dashboard (e.g. sign-ins 30/5 min per IP, email 30/h) |
-| F4 | Outbound webhook destination checks are by hostname/IP literal; a public name that resolves to a private address (DNS rebinding) isn't caught. | Medium | **Open** — resolve and pin the IP before connecting, or send through an egress proxy |
+| F4 | Outbound webhook destination checks are by hostname/IP literal; a public name that resolves to a private address (DNS rebinding) isn't caught. | Medium | **Fixed (R1.03)** — `server/lib/safe-post.ts` resolves the name, refuses private addresses and connects to the address it checked |
 | F5 | Webhook endpoint signing secrets are stored in plain text (needed to sign). Readable only with `settings.manage` via RLS. | Low | Accepted; consider Supabase Vault |
 | F6 | No MFA for staff accounts. | Medium | **HANDOFF** — enable Supabase MFA (TOTP) and require it for owner/admin |
 | F7 | `style-src 'unsafe-inline'` (Tailwind/Radix inline styles). | Low | Accepted |

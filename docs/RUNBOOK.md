@@ -12,7 +12,7 @@ a unit test keeps identical to the database. Each run writes a `job_runs` row: s
 | `materialize_sessions` | 03:00 daily | expands class templates into sessions for the next 90 days |
 | `billing_run` | 06:00 daily | invoices memberships due today, updates states, attempts autopay |
 | `dunning` | 06:30 daily | retries failed payments, sends notices (or AI-drafted follow-ups), suspends at the final step |
-| `outbox_dispatch` | every 5 min | sends queued email/SMS/in-app messages (consent, quiet hours, providers); web push if VAPID keys |
+| `outbox_dispatch` | every minute | sends queued email/SMS/in-app messages (consent, quiet hours, providers); web push if VAPID keys |
 | `automations` | every 5 min | runs due automation steps |
 | `signature_pdfs` | every 5 min | renders signed documents to PDF |
 | `data_export` | every minute | builds requested full-school export ZIPs |
@@ -20,6 +20,8 @@ a unit test keeps identical to the database. Each run writes a `job_runs` row: s
 | `transcribe`, `technique_feedback` | every minute | class recordings → action boards; practice clips → feedback drafts |
 | `afterschool_cutoff` | every 10 min | after-school absence alerts |
 | `lead_scoring` | every 15 min | scores new/changed leads, suggests a next step |
+| `lead_replies` | every minute | drafts (or sends, if the school chose that) replies to texts from new leads |
+| `media_retention` | 03:45 daily | deletes class audio, practice clips and transcripts on each school's schedule |
 | `drift_score` | 02:15 daily | risk scores and drafted outreach |
 | `kb_schedule_digest` | 03:30 daily | refreshes the knowledge base's schedule document |
 | `ai_models_sync` | 04:00 daily | model prices from OpenRouter |
@@ -29,7 +31,8 @@ a unit test keeps identical to the database. Each run writes a `job_runs` row: s
 - **Run one now:** `curl -H "Authorization: Bearer $CRON_SECRET" https://<host>/api/jobs/<name>`. Add
   `?tenant=<uuid>` to limit the run to one school. Locally, use `npm run jobs:tick -- --force <name>`.
 - **See failures:** `select job_name, started_at, error from job_runs where status = 'error' order by started_at desc limit 20;`
-  Platform admins can read `job_runs`.
+  Platform admins can read `job_runs`. Set `ALERT_WEBHOOK_URL` (e.g. a Slack webhook) to be told when a job fails.
+- One run of a job at a time: a second start is skipped, and a run that died is taken over after 15 minutes.
 - Jobs are idempotent: re-running `billing_run` for the same day doesn't double-invoice, and dunning steps
   record what they did.
 
@@ -69,10 +72,14 @@ a unit test keeps identical to the database. Each run writes a `job_runs` row: s
   logged as such.
 - **Models:** chosen per deployment with `AI_MODEL_FAST`, `_FRONTIER`, `_VISION`, `_AUDIO` and `_EMBED`
   (OpenRouter ids); there are no built-in defaults. Prices come from `ai_models_sync`.
-- **Check the whole AI layer:** `npm run ai:eval` runs every task's examples live and checks the outputs
-  against their schemas.
-- **Nothing is sent without approval:** drafts wait in Approvals. The only exception is billing recovery set
-  to "auto" by the school, and even that only after it has approved one draft.
+- **Check the whole AI layer:** `npm run ai:eval` runs every task's examples live, checks the outputs against
+  their schemas, then runs cases with a right answer (`packages/ai/src/eval-cases.ts`). Run it before choosing or
+  changing a model.
+- **Nothing is sent without approval unless the school chooses it** (Desk → Settings → AI): payment follow-ups
+  (only after it has approved one draft), replies to texts from leads, and weekly family updates can each be set to
+  automatic. All three start as "wait for approval" or off.
+- **Privacy:** requests ask OpenRouter for providers that neither keep nor train on the data. If no provider for a
+  chosen model qualifies, the call fails; `AI_ALLOW_PROVIDER_RETENTION=1` relaxes that, for test data only.
 - Without a key the app runs on recorded **dev fixtures**, always labelled as such. Production refuses
   fixture mode.
 

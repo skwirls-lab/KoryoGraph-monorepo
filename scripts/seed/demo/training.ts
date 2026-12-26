@@ -64,6 +64,8 @@ function holidays(fromYear: number, toYear: number): { date: string; name: strin
 
 interface Session { id: string; key: string; startsAt: Date; endsAt: Date; date: string }
 
+const COOPERS = new Set([sid("person:ridgeline:maya-cooper"), sid("person:ridgeline:leo-cooper")]);
+
 export async function seedTraining(ctx: SeedContext, rng: Rng, now: Date, programs: DemoProgram[], students: DemoStudent[]): Promise<{ sessions: number; attendance: number; promotions: number }> {
   const today = localDate(now, TZ);
   const from = addDays(today, -730);
@@ -151,8 +153,11 @@ export async function seedTraining(ctx: SeedContext, rng: Rng, now: Date, progra
       const t = sess.startsAt.getTime();
       const frac = (t - s.start.getTime()) / tenure;
       const decayStart = now.getTime() - 56 * DAY;
-      const pAttend = s.profile === "steady" ? 0.72 : s.profile === "improving" ? 0.3 + 0.55 * frac : s.profile === "decaying" ? (t < decayStart ? 0.78 : 0.28) : s.profile === "sporadic" ? 0.3 : 0.8;
-      if (!rng.chance(teamProgram ? pAttend * 0.8 : pAttend)) continue;
+      const pAttend = s.profile === "steady" ? 0.72 : s.profile === "improving" ? 0.3 + 0.55 * frac : s.profile === "decaying" ? (t < decayStart ? 0.8 : 0.23) : s.profile === "sporadic" ? 0.3 : 0.8;
+      const came = rng.chance(teamProgram ? pAttend * 0.8 : pAttend);
+      // The family in the walkthrough always trained this past week, so their weekly update has something to say.
+      const cooperThisWeek = !teamProgram && COOPERS.has(s.id) && t > now.getTime() - 6 * DAY;
+      if (!came && !cooperThisWeek) continue;
       attendance.push({
         id: sid(`attendance:${sess.id}:${s.id}`), tenant_id: tid(), session_id: sess.id, person_id: s.id,
         checked_in_at: new Date(t - rng.int(0, 12) * 60_000).toISOString(),

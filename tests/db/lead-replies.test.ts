@@ -28,13 +28,28 @@ const approve = async (id: string) => {
   return asClaims(owner, async (tx) => (await tx<{ r: { summary: string; via: string; booking_id: string | null } }[]>`select public.send_lead_reply(${id}) as r`)[0]!.r);
 };
 
+let sessionId: string;
+
 beforeAll(async () => {
   process.env.AI_TRANSPORT = "fixture";
   const [t] = await sql<{ settings: unknown }[]>`select settings from tenants where id = ${R}`;
   oldSettings = t?.settings;
   await sql`update tenants set settings = coalesce(settings, '{}') || ${sql.json({ sms_number: NUMBER })} where id = ${R}`;
+  sessionId = (await sql<{ id: string }[]>`insert into class_sessions (tenant_id, location_id, name, program_ids, starts_at, ends_at, occurrence_date, bookable) values (${R}, (select id from locations where tenant_id = ${R} order by is_default desc limit 1), 'Lead reply class', '{}', now() + interval '3 days', now() + interval '3 days 1 hour', current_date + 3, true) returning id`)[0]!.id;
 });
 afterAll(async () => {
+  // Leave nothing behind: the demo seed gives every lead in the school a pipeline of its own.
+  const people = (await sql<{ id: string }[]>`select id from people where tenant_id = ${R} and last_name like 'Lead +1555018%'`).map((x) => x.id);
+  const homes = (await sql<{ id: string }[]>`select household_id as id from household_members where person_id = any(${people})`).map((x) => x.id);
+  await sql`delete from approval_items where kind = 'lead_reply' and person_id = any(${people})`;
+  await sql`delete from tasks where person_id = any(${people})`;
+  await sql`delete from communications where person_id = any(${people})`;
+  await sql`delete from bookings where person_id = any(${people})`;
+  await sql`delete from leads where person_id = any(${people})`;
+  await sql`delete from message_threads where household_id = any(${homes})`;
+  await sql`delete from households where id = any(${homes})`;
+  await sql`delete from people where id = any(${people})`;
+  await sql`delete from class_sessions where id = ${sessionId}`;
   await sql`update tenants set settings = ${sql.json(oldSettings as never)} where id = ${R}`;
   await sql.end();
 });

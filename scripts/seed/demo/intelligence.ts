@@ -84,6 +84,9 @@ for (const name of ["kb_schedule_digest", "drift_score", "lead_scoring", "schedu
   const existing = await must(db.from("class_recordings").select("id").eq("session_id", session.id).limit(1), "recordings");
   if (!existing.length) {
     const owner = sid("user:owner@ridgelinetkd.demo");
+    // The students the recording names were booked into it, whatever belt this run of the seed gave them.
+    const named = [...Object.values(DEMO_CLASS.present), ...Object.values(DEMO_CLASS.unsure)];
+    await must(db.from("bookings").upsert(named.map((person_id) => ({ tenant_id: T, session_id: session.id, person_id, status: "booked", source: "desk" })), { onConflict: "session_id,person_id", ignoreDuplicates: true }), "demo class bookings");
     const roster = await must(db.from("v_class_roster").select("person_id, dob").eq("session_id", session.id), "roster");
     const minors = roster.filter((r) => r.person_id && r.dob && Date.parse(r.dob) > Date.now() - 18 * 365.25 * 86_400_000).map((r) => r.person_id as string);
     const consents = await must(db.from("consents").select("person_id, granted, granted_at").eq("kind", "ai_processing").in("person_id", minors).order("granted_at", { ascending: false }), "consents");

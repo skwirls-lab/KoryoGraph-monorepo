@@ -78,6 +78,10 @@ item says exactly how to verify it.
 - **Twilio:** `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER`. Set the messaging webhook
   (status and inbound) to `https://koryograph.ai/api/webhooks/twilio`.
 - Without them, messages wait in Desk → Outbox with status "no provider" — by design.
+  - Each school sets its own number in Desk → Settings → Texting; `TWILIO_FROM_NUMBER` is only a fallback for a
+    single-school install. In the US every number needs carrier registration (A2P 10DLC) in the school's legal name.
+  - Check live: text the number as a lead (a draft reply appears in Approvals within a minute), reply from the
+    inbox (it arrives as a text), then send STOP (nothing more arrives).
 
 ### Web push (optional)
 `npx web-push generate-vapid-keys` → `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `PUSH_CONTACT_EMAIL`

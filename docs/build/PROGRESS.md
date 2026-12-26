@@ -106,6 +106,16 @@ port 3000          → in use by another container on the host → dev server us
 | M5.10 | done | 59a3918 | Alex demo E2E: 22 PASS / 4 HANDOFF (Stripe/Twilio); ADR-0047 |
 | M5.11 | done | (this commit) | gate all GREEN; FINAL-REPORT.md; tags m5-complete + v0.1.0-prototype |
 
+### After the review (December 2026, branch `claude/pensive-mendel-rjoa9k`)
+| Task | Status | Notes |
+|---|---|---|
+| R1.01 | done | Membership rules enforced; class packs count down |
+| R1.02 | done | Billing and dunning survive crashes |
+| R1.03 | done | Family trial form, per-school texting, STOP/START, job claims, webhook SSRF fix |
+| R1.04 | done | Media retention, log scrubbing, voice notes, direct uploads |
+| R1.05 | done | Today, search, photos, copilot over the whole school, front desk agent, forecasts (ADR-0048–0051) |
+| R1.06 | done | Specs and demo data updated; docs |
+
 ## Blocked
 | Task | Diagnosis | Needs |
 |---|---|---|
