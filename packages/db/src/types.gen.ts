@@ -1766,6 +1766,8 @@ export type Database = {
       class_recordings: {
         Row: {
           approval_item_id: string | null
+          attempts: number
+          claimed_at: string | null
           created_at: string
           created_by: string | null
           error: string | null
@@ -1782,6 +1784,8 @@ export type Database = {
         }
         Insert: {
           approval_item_id?: string | null
+          attempts?: number
+          claimed_at?: string | null
           created_at?: string
           created_by?: string | null
           error?: string | null
@@ -1798,6 +1802,8 @@ export type Database = {
         }
         Update: {
           approval_item_id?: string | null
+          attempts?: number
+          claimed_at?: string | null
           created_at?: string
           created_by?: string | null
           error?: string | null
@@ -2170,6 +2176,7 @@ export type Database = {
           body_text: string
           campaign_id: string | null
           channel: string
+          claimed_at: string | null
           created_at: string
           created_by: string | null
           data: Json
@@ -2200,6 +2207,7 @@ export type Database = {
           body_text?: string
           campaign_id?: string | null
           channel: string
+          claimed_at?: string | null
           created_at?: string
           created_by?: string | null
           data?: Json
@@ -2230,6 +2238,7 @@ export type Database = {
           body_text?: string
           campaign_id?: string | null
           channel?: string
+          claimed_at?: string | null
           created_at?: string
           created_by?: string | null
           data?: Json
@@ -5218,6 +5227,7 @@ export type Database = {
           owner_user_id: string | null
           person_id: string
           program_interest: string[]
+          prospect_age: number | null
           score: number | null
           scored_at: string | null
           source: string | null
@@ -5242,6 +5252,7 @@ export type Database = {
           owner_user_id?: string | null
           person_id: string
           program_interest?: string[]
+          prospect_age?: number | null
           score?: number | null
           scored_at?: string | null
           source?: string | null
@@ -5266,6 +5277,7 @@ export type Database = {
           owner_user_id?: string | null
           person_id?: string
           program_interest?: string[]
+          prospect_age?: number | null
           score?: number | null
           scored_at?: string | null
           source?: string | null
@@ -6470,6 +6482,8 @@ export type Database = {
           preferred_name: string | null
           primary_location_id: string | null
           referred_by_person_id: string | null
+          sms_consent_at: string | null
+          sms_consent_source: string | null
           source: string | null
           status: string
           status_changed_at: string
@@ -6509,6 +6523,8 @@ export type Database = {
           preferred_name?: string | null
           primary_location_id?: string | null
           referred_by_person_id?: string | null
+          sms_consent_at?: string | null
+          sms_consent_source?: string | null
           source?: string | null
           status?: string
           status_changed_at?: string
@@ -6548,6 +6564,8 @@ export type Database = {
           preferred_name?: string | null
           primary_location_id?: string | null
           referred_by_person_id?: string | null
+          sms_consent_at?: string | null
+          sms_consent_source?: string | null
           source?: string | null
           status?: string
           status_changed_at?: string
@@ -9898,6 +9916,8 @@ export type Database = {
         Row: {
           ai_run_id: string | null
           approval_item_id: string | null
+          attempts: number
+          claimed_at: string | null
           created_at: string
           created_by: string | null
           duration_ms: number | null
@@ -9921,6 +9941,8 @@ export type Database = {
         Insert: {
           ai_run_id?: string | null
           approval_item_id?: string | null
+          attempts?: number
+          claimed_at?: string | null
           created_at?: string
           created_by?: string | null
           duration_ms?: number | null
@@ -9944,6 +9966,8 @@ export type Database = {
         Update: {
           ai_run_id?: string | null
           approval_item_id?: string | null
+          attempts?: number
+          claimed_at?: string | null
           created_at?: string
           created_by?: string | null
           duration_ms?: number | null
@@ -13140,6 +13164,60 @@ export type Database = {
           promoted_person_id: string
         }[]
       }
+      claim_outbox: {
+        Args: { p_limit?: number; p_now: string; p_tenant_id?: string }
+        Returns: {
+          approval_item_id: string | null
+          automation_run_id: string | null
+          body_html: string | null
+          body_text: string
+          campaign_id: string | null
+          channel: string
+          claimed_at: string | null
+          created_at: string
+          created_by: string | null
+          data: Json
+          direction: string
+          error: string | null
+          household_id: string | null
+          id: string
+          person_id: string | null
+          provider: string | null
+          provider_message_id: string | null
+          read_at: string | null
+          related_id: string | null
+          related_type: string | null
+          scheduled_for: string | null
+          sent_at: string | null
+          status: string
+          subject: string | null
+          template_key: string | null
+          tenant_id: string
+          thread_id: string | null
+          to_address: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "communications"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_recordings: {
+        Args: { p_limit?: number; p_tenant_id?: string }
+        Returns: {
+          created_by: string
+          id: string
+          session_id: string
+          storage_path: string
+          tenant_id: string
+        }[]
+      }
+      claim_technique: {
+        Args: { p_limit?: number; p_tenant_id?: string }
+        Returns: string[]
+      }
       complete_signature_request: {
         Args: {
           p_ip: string
@@ -13247,6 +13325,10 @@ export type Database = {
       guest_waiver_info: { Args: { p_token: string }; Returns: Json }
       import_rows: {
         Args: { p_import_id: string; p_rows: Json }
+        Returns: Json
+      }
+      inbound_sms: {
+        Args: { p_body: string; p_from: string; p_sid: string; p_to: string }
         Returns: Json
       }
       intake_match: {
@@ -13608,6 +13690,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_school_settings: {
+        Args: { p_group: string; p_patch: Json }
+        Returns: undefined
+      }
       set_staff_locations: {
         Args: { p_location_ids: string[]; p_user_id: string }
         Returns: undefined
@@ -13651,6 +13737,10 @@ export type Database = {
           used: boolean
           version: number
         }[]
+      }
+      start_job_run: {
+        Args: { p_name: string; p_tenant_id: string }
+        Returns: string
       }
       submit_contact: { Args: { p: Json }; Returns: Json }
       submit_technique: {

@@ -9,6 +9,9 @@ const SECTIONS = [
   { href: "/desk/settings/branding", title: "Branding", description: "Logo and the look of the staff apps.", permission: "settings.manage" },
   { href: "/desk/settings/payments", title: "Payments", description: "Connect Stripe, card readers and payment settings.", permission: "settings.manage" },
   { href: "/desk/settings/templates", title: "Message templates", description: "Wording of the emails and texts KoryoGraph sends.", permission: "comms.send" },
+  { href: "/desk/settings/check-in", title: "Check-in rules", description: "What happens when a membership doesn't cover a class.", permission: "settings.manage" },
+  { href: "/desk/settings/texting", title: "Texting & new leads", description: "Your school's texting number and who hears about new leads.", permission: "settings.manage" },
+  { href: "/desk/settings/privacy", title: "Children's data", description: "How long class audio, practice videos and transcripts are kept.", permission: "settings.manage" },
   { href: "/desk/settings/kiosks", title: "Kiosk devices", description: "Paired check-in tablets; revoke lost devices.", permission: "kiosk.manage" },
   { href: "/desk/settings/ai", title: "AI", description: "Provider key status, model tiers, monthly budget and usage.", permission: "settings.manage" },
   { href: "/desk/settings/knowledge", title: "Knowledge base", description: "Policies and FAQs the copilot and Home assistant answer from.", permission: "settings.manage" },
@@ -33,7 +36,6 @@ export default async function SettingsPage() {
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-sm text-fg-muted">School profile, locations, roles and the audit log are added to Settings in later milestones.</p>
     </>
   );
 }

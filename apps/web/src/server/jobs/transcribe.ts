@@ -7,15 +7,12 @@ import type { Job, JobStats } from "./types";
 
 /** Uploaded class recordings → transcript (audio tier) → draft action board in Approvals. */
 export const transcribeJob: Job = async ({ db, tenantId, log }) => {
-  let q = db.from("class_recordings").select("id, tenant_id, session_id, storage_path, created_by").eq("status", "uploaded").eq("source", "audio").order("created_at").limit(5);
-  if (tenantId) q = q.eq("tenant_id", tenantId);
-  const { data: recs, error } = await q;
+  const { data: recs, error } = await db.rpc("claim_recordings", tenantId ? { p_tenant_id: tenantId } : {});
   if (error) throw new Error(`class_recordings: ${error.message}`);
   const ai = aiForJob(db);
   const stats: JobStats = { processed: 0, ready: 0, failed: 0 };
   for (const rec of recs ?? []) {
     stats.processed = Number(stats.processed) + 1;
-    await db.from("class_recordings").update({ status: "transcribing", error: null }).eq("id", rec.id);
     try {
       const { data: file, error: dlErr } = await db.storage.from("tenant-media").download(rec.storage_path ?? "");
       if (dlErr || !file) throw new Error("The recording file couldn't be read.");

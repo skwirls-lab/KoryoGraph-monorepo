@@ -18,7 +18,7 @@ export async function submitTrialRequest(slug: string, input: TrialRequestInput)
   try {
     const r = (await rpc(createAnonClient(), "submit_trial_request", {
       p_slug: slug,
-      p: { first_name: v.firstName, last_name: v.lastName, email: v.email, phone: v.phone, program_id: v.programId, session_id: v.sessionId, message: v.message, website: v.website, source: v.utm.utm_source ? "campaign" : "website", utm: v.utm } as unknown as Json,
+      p: { first_name: v.firstName, last_name: v.lastName, email: v.email, phone: v.phone, sms_consent: v.smsConsent && Boolean(v.phone), children: v.children.map((c) => ({ first_name: c.firstName, age: Number(c.age) })), program_id: v.programId, session_id: v.sessionId, message: v.message, website: v.website, source: v.utm.utm_source ? "campaign" : "website", utm: v.utm } as unknown as Json,
     })) as { booked?: boolean };
     return ok({ booked: Boolean(r.booked) });
   } catch (err) {

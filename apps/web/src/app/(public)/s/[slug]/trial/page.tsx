@@ -4,7 +4,8 @@ import { TrialForm } from "@/components/crm/trial-form";
 
 export const metadata = { title: "Book a trial class" };
 
-interface Info { school: { name: string; timezone: string }; programs: { id: string; name: string }[]; sessions: { id: string; name: string; starts_at: string; program_ids: string[]; spots_left: number | null }[] }
+interface Ages { age_min: number | null; age_max: number | null }
+interface Info { school: { name: string; timezone: string; phone: string | null }; programs: ({ id: string; name: string } & Ages)[]; sessions: ({ id: string; name: string; starts_at: string; program_ids: string[]; spots_left: number | null } & Ages)[] }
 
 const UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"];
 
@@ -21,9 +22,9 @@ export default async function TrialPage({ params, searchParams }: { params: Prom
   return (
     <main id="main" className={`mx-auto max-w-xl px-4 ${sp.embed ? "py-4" : "py-10"}`}>
       {!sp.embed ? <p className="mb-1 text-sm font-semibold text-fg-secondary">{info.school.name}</p> : null}
-      <h1 className="mb-2 text-2xl font-bold">Try a class — it&apos;s free</h1>
-      <p className="mb-6 text-fg-secondary">Tell us a little about you and pick a class, or we&apos;ll call to find a time.</p>
-      <TrialForm slug={slug} school={info.school.name} timezone={info.school.timezone} programs={info.programs} sessions={info.sessions} utm={utm} />
+      <h1 className="mb-2 text-2xl font-bold">Try a class free</h1>
+      <p className="mb-6 text-fg-secondary">No uniform or experience needed. Pick a class now, or we&apos;ll help you find a time.</p>
+      <TrialForm slug={slug} school={info.school.name} phone={info.school.phone} timezone={info.school.timezone} programs={info.programs} sessions={info.sessions} utm={utm} />
     </main>
   );
 }

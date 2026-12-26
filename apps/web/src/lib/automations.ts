@@ -3,6 +3,7 @@ import { z } from "zod";
 /** Automation definitions (F10.5). Shared by the editor, the server actions and the automations job. */
 export const TRIGGER_KINDS = {
   "membership.created": "A membership starts",
+  "lead.created": "A new lead arrives",
   "lead.stage_changed": "A lead reaches a pipeline stage",
   "testing.invited": "A student is invited to a belt test",
   "payment.failed": "A payment fails",

@@ -14,12 +14,19 @@ export interface EmailProvider {
 
 export interface SmsProvider {
   name: "twilio";
-  send(msg: { to: string; body: string }): Promise<SendResult>;
+  /** `from` is the school's own number; the env number is the fallback for a single-school install. */
+  send(msg: { to: string; body: string; from?: string | null }): Promise<SendResult>;
 }
 
 export interface Providers {
   email: EmailProvider | null;
   sms: SmsProvider | null;
+}
+
+/** The number a school texts from: its own, else the installation-wide one, else none (→ Outbox). */
+export function smsNumberFor(settings: unknown, env: Record<string, string | undefined>): string | null {
+  const own = (settings as { sms_number?: string } | null)?.sms_number;
+  return own || env.TWILIO_FROM_NUMBER || null;
 }
 
 export function providersFromEnv(env: Record<string, string | undefined>): Providers {
@@ -42,13 +49,15 @@ export function providersFromEnv(env: Record<string, string | undefined>): Provi
       }
     : null;
   const sms: SmsProvider | null =
-    env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER
+    env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN
       ? {
           name: "twilio",
           async send(msg) {
+            const from = msg.from ?? env.TWILIO_FROM_NUMBER;
+            if (!from) throw new Error("No texting number is set for this school.");
             const twilio = (await import("twilio")).default;
             const client = twilio(env.TWILIO_ACCOUNT_SID, env.TWILIO_AUTH_TOKEN);
-            const m = await client.messages.create({ to: msg.to, from: env.TWILIO_FROM_NUMBER, body: msg.body });
+            const m = await client.messages.create({ to: msg.to, from, body: msg.body });
             return { providerMessageId: m.sid };
           },
         }

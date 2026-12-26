@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { safePost } from "../lib/safe-post";
 import type { Job, JobStats } from "./types";
 
 // Backoff after each failed attempt; delivery is marked failed after the last.
@@ -40,12 +41,10 @@ export const webhookDispatch: Job = async ({ db, now, tenantId, log }) => {
     const t = Math.floor(Date.now() / 1000);
     let err: string | null = null;
     try {
-      const res = await fetch(ep.url, {
-        method: "POST", redirect: "manual", signal: AbortSignal.timeout(10_000),
-        headers: { "content-type": "application/json", "user-agent": "KoryoGraph-Webhooks/1", "koryograph-event": d.event, "koryograph-delivery": d.id, "koryograph-signature": `t=${t},v1=${signature(ep.secret, t, body)}` },
-        body,
-      });
-      if (res.status < 200 || res.status >= 300) err = `HTTP ${res.status}`;
+      const status = await safePost(ep.url, body, {
+        "content-type": "application/json", "user-agent": "KoryoGraph-Webhooks/1", "koryograph-event": d.event, "koryograph-delivery": d.id, "koryograph-signature": `t=${t},v1=${signature(ep.secret, t, body)}`,
+      }, { guard: process.env.NODE_ENV === "production" });
+      if (status < 200 || status >= 300) err = `HTTP ${status}`;
     } catch (e) {
       err = e instanceof Error ? e.message : String(e);
     }

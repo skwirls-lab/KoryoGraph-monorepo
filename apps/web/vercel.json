@@ -43,7 +43,7 @@
     },
     {
       "path": "/api/jobs/outbox_dispatch",
-      "schedule": "*/5 * * * *"
+      "schedule": "* * * * *"
     },
     {
       "path": "/api/jobs/parent_narratives",

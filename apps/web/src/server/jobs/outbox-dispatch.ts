@@ -1,5 +1,5 @@
 import { DEFAULT_QUIET_HOURS, SYSTEM_TEMPLATES, decide, render, textToHtml, type Channel, type QuietHours } from "@koryo/comms";
-import { providersFromEnv } from "@koryo/comms/providers";
+import { providersFromEnv, smsNumberFor } from "@koryo/comms/providers";
 import type { TablesUpdate } from "@koryo/db/types";
 import { pushConfigured, pushToPerson } from "./push";
 import type { Job } from "./types";
@@ -11,12 +11,11 @@ function formatWhen(iso: string, tz: string): string {
 /**
  * Delivers queued system messages and deferred (quiet-hours) messages whose time has come: renders the
  * template (tenant override first), applies consent + quiet hours, sends via the configured provider or
- * records 'unsent_no_provider'. Runs every few minutes.
+ * records 'unsent_no_provider'. Runs every minute.
  */
 export const outboxDispatch: Job = async ({ db, now, tenantId, log }) => {
-  let q = db.from("communications").select("*").or(`status.eq.queued,and(status.eq.deferred,scheduled_for.lte.${now.toISOString()})`).order("created_at").limit(200);
-  if (tenantId) q = q.eq("tenant_id", tenantId);
-  const { data: rows, error } = await q;
+  // Claimed rows belong to this run alone (status 'sending'), so overlapping runs never send twice.
+  const { data: rows, error } = await db.rpc("claim_outbox", { p_now: now.toISOString(), ...(tenantId ? { p_tenant_id: tenantId } : {}) });
   if (error) throw new Error(`outbox: ${error.message}`);
   const stats: Record<string, number> = { processed: 0 };
   let processed = 0;
@@ -41,10 +40,9 @@ export const outboxDispatch: Job = async ({ db, now, tenantId, log }) => {
     const base = tmpl?.channels[channel];
     let subject = row.subject ?? "";
     let body = row.body_text;
-    // Broadcasts arrive pre-rendered (subject/body_text set, no template).
-    if (row.status === "queued" && !row.template_key && row.body_text) {
-      // nothing to render
-    } else if (row.status === "queued") {
+    if (row.body_text) {
+      // Broadcasts and approved drafts arrive pre-rendered; deferred rows were rendered the first time.
+    } else {
       if (!base) {
         await db.from("communications").update({ status: "failed", error: `No ${channel} template for ${row.template_key}` }).eq("id", row.id);
         stats.failed = (stats.failed ?? 0) + 1;
@@ -62,9 +60,11 @@ export const outboxDispatch: Job = async ({ db, now, tenantId, log }) => {
       body = render(override?.body ?? base.body, merged).text;
     }
     const person = row.person_id ? personById.get(row.person_id) : undefined;
+    // Alerts to the school itself go to an address staff entered, not to a person with preferences.
+    const internal = !row.person_id && Boolean(row.template_key?.startsWith("staff_"));
     const settings = (tenant?.settings ?? {}) as { quiet_hours?: QuietHours };
     const decision = decide({
-      channel, address: row.to_address, consent: { email: person?.email_consent ?? false, sms: person?.phone_sms_consent ?? false },
+      channel, address: row.to_address, consent: { email: person?.email_consent ?? internal, sms: person?.phone_sms_consent ?? false },
       now, timeZone: tz, quietHours: settings.quiet_hours ?? DEFAULT_QUIET_HOURS,
     });
     const update: TablesUpdate<"communications"> = { subject: channel === "email" || channel === "inapp" ? subject : null, body_text: body, body_html: channel === "email" ? textToHtml(body) : null };
@@ -79,13 +79,14 @@ export const outboxDispatch: Job = async ({ db, now, tenantId, log }) => {
       }
     }
     else {
-      const p = channel === "email" ? providers.email : channel === "sms" ? providers.sms : null;
+      const smsFrom = smsNumberFor(tenant?.settings, process.env);
+      const p = channel === "email" ? providers.email : channel === "sms" && smsFrom ? providers.sms : null;
       if (!p) update.status = "unsent_no_provider";
       else {
         try {
           const res = channel === "email"
             ? await providers.email!.send({ to: row.to_address as string, subject, text: body, html: textToHtml(body) })
-            : await providers.sms!.send({ to: row.to_address as string, body });
+            : await providers.sms!.send({ to: row.to_address as string, body, from: smsFrom });
           Object.assign(update, { status: "sent", provider: p.name, provider_message_id: res.providerMessageId, sent_at: new Date().toISOString() });
         } catch (err) {
           Object.assign(update, { status: "failed", provider: p.name, error: err instanceof Error ? err.message : String(err) });

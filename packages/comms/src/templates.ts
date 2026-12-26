@@ -37,6 +37,38 @@ export const SYSTEM_TEMPLATES: Record<string, SystemTemplate> = {
       inapp: { body: "{{student_name}} got a spot in {{class_name}} on {{class_time}}." },
     },
   },
+  trial_booked: {
+    key: "trial_booked",
+    description: "Someone booked a trial class from the website",
+    variables: ["first_name", "student_name", "class_name", "class_time", "school_name"],
+    channels: {
+      email: {
+        subject: "You're booked: {{class_name}} on {{class_time}}",
+        body: "Hi {{first_name}},\n\n{{student_name}} is booked for a free trial: {{class_name}} on {{class_time}}.\n\nWear comfortable clothes, bring water, and arrive about 10 minutes early so we can say hello. No uniform or experience needed.\n\nNeed a different time? Just reply.\n\n— {{school_name}}",
+      },
+      sms: { body: "{{school_name}}: {{student_name}} is booked for {{class_name}}, {{class_time}}. Comfy clothes, water, 10 min early. Questions? Reply here. Reply STOP to opt out." },
+    },
+  },
+  trial_request_received: {
+    key: "trial_request_received",
+    description: "Someone asked for a trial without picking a class",
+    variables: ["first_name", "student_name", "school_name"],
+    channels: {
+      email: {
+        subject: "Thanks for reaching out to {{school_name}}",
+        body: "Hi {{first_name}},\n\nThanks for asking about a free trial for {{student_name}}. We'll be in touch soon to find a class time.\n\nIf it's easier, reply with the days that work for you.\n\n— {{school_name}}",
+      },
+      sms: { body: "{{school_name}}: thanks for asking about a trial for {{student_name}}! Which days work best? Reply here. Reply STOP to opt out." },
+    },
+  },
+  staff_new_lead: {
+    key: "staff_new_lead",
+    description: "Alert to the school: a new trial request came in",
+    variables: ["student_name", "contact_name", "contact", "message", "school_name"],
+    channels: {
+      email: { subject: "New trial request: {{student_name}}", body: "{{contact_name}} asked about a trial for {{student_name}}.\n\nContact: {{contact}}\nMessage: {{message}}\n\nAn automatic reply has already gone out. Schools that call within a few minutes book far more trials." },
+    },
+  },
   booking_confirmed: {
     key: "booking_confirmed",
     description: "Booking confirmation",

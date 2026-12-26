@@ -37,16 +37,16 @@ async function goldFrames(db: Db, tenantId: string, skill: { id: string; gold_vi
  * instructor's review queue. The student sees nothing until an instructor releases it.
  */
 export const techniqueFeedbackJob: Job = async ({ db, tenantId, log }) => {
-  let q = db.from("technique_submissions").select("id, tenant_id, person_id, video_path, created_by, skills(id, name, category, description, rubric, gold_video_path, gold_keyframe_paths), people(first_name, preferred_name)")
-    .eq("status", "uploaded").order("created_at").limit(3);
-  if (tenantId) q = q.eq("tenant_id", tenantId);
-  const { data: subs, error } = await q;
+  const { data: claimed, error: claimErr } = await db.rpc("claim_technique", tenantId ? { p_tenant_id: tenantId } : {});
+  if (claimErr) throw new Error(`claim_technique: ${claimErr.message}`);
+  if (!claimed?.length) return { processed: 0, review: 0, failed: 0 };
+  const { data: subs, error } = await db.from("technique_submissions")
+    .select("id, tenant_id, person_id, video_path, created_by, skills(id, name, category, description, rubric, gold_video_path, gold_keyframe_paths), people(first_name, preferred_name)").in("id", claimed);
   if (error) throw new Error(`technique_submissions: ${error.message}`);
   const ai = aiForJob(db);
   const stats: JobStats = { processed: 0, review: 0, failed: 0 };
   for (const s of subs ?? []) {
     stats.processed = Number(stats.processed) + 1;
-    await db.from("technique_submissions").update({ status: "processing", error: null }).eq("id", s.id);
     try {
       const skill = s.skills;
       if (!skill) throw new Error("The skill no longer exists.");

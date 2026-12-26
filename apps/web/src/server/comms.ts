@@ -1,6 +1,6 @@
 import "server-only";
 import { DEFAULT_QUIET_HOURS, SYSTEM_TEMPLATES, decide, render, textToHtml, type Channel, type QuietHours } from "@koryo/comms";
-import { providersFromEnv } from "@koryo/comms/providers";
+import { providersFromEnv, smsNumberFor } from "@koryo/comms/providers";
 import type { Ctx } from "./context";
 import { logger } from "./log";
 
@@ -40,6 +40,7 @@ export async function notify(ctx: Ctx, input: NotifyInput): Promise<NotifySummar
   const settings = (tenant?.settings ?? {}) as { quiet_hours?: QuietHours };
   const quiet = settings.quiet_hours ?? DEFAULT_QUIET_HOURS;
   const providers = providersFromEnv(process.env);
+  const smsFrom = smsNumberFor(tenant?.settings, process.env);
   const channels = input.channels ?? (["email", "sms"] as Channel[]).filter((c) => tmpl.channels[c]);
   const seen = new Set<string>();
   const now = new Date();
@@ -86,7 +87,7 @@ export async function notify(ctx: Ctx, input: NotifyInput): Promise<NotifySummar
         status = "sent";
         provider = "inapp";
       } else {
-        const p = channel === "email" ? providers.email : channel === "sms" ? providers.sms : null;
+        const p = channel === "email" ? providers.email : channel === "sms" && smsFrom ? providers.sms : null;
         if (!p) {
           status = "unsent_no_provider";
         } else {
@@ -94,7 +95,7 @@ export async function notify(ctx: Ctx, input: NotifyInput): Promise<NotifySummar
           try {
             const res = channel === "email"
               ? await providers.email!.send({ to: address as string, subject, text: body, html: textToHtml(body) })
-              : await providers.sms!.send({ to: address as string, body });
+              : await providers.sms!.send({ to: address as string, body, from: smsFrom });
             status = "sent";
             providerMessageId = res.providerMessageId;
           } catch (err) {

@@ -18,6 +18,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     .eq("id", id).maybeSingle();
   if (!l) notFound();
   const { data: programs } = l.program_interest.length ? await ctx.supabase.from("programs").select("name").in("id", l.program_interest) : { data: [] };
+  // For a child, the person to call is the parent in the same household.
+  const { data: home } = l.people ? await ctx.supabase.from("household_members").select("households(household_members(relationship, people(id, first_name, last_name, email, phone, phone_sms_consent)))").eq("person_id", l.people.id).limit(1).maybeSingle() : { data: null };
+  const parent = (home?.households?.household_members ?? []).find((m) => m.relationship === "guardian" && m.people?.id !== l.people?.id)?.people;
+  const contact = parent ?? l.people;
   const utm = { ...((l.people?.utm ?? {}) as Record<string, string>), ...((l.utm ?? {}) as Record<string, string>) };
   const activities = [...(l.lead_activities ?? [])].sort((a, b) => b.at.localeCompare(a.at));
   const fmt = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: ctx.tz, dateStyle: "medium", timeStyle: "short" });
@@ -47,8 +51,10 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           <section className={`${card} text-sm`} aria-labelledby="contact-h">
             <h2 id="contact-h" className="mb-2 text-base font-semibold">Contact</h2>
             <dl className="space-y-1">
-              <div><dt className="inline text-fg-secondary">Email </dt><dd className="inline">{l.people?.email ?? "—"}</dd></div>
-              <div><dt className="inline text-fg-secondary">Phone </dt><dd className="inline">{l.people?.phone ?? "—"}</dd></div>
+              {parent ? <div><dt className="inline text-fg-secondary">Parent </dt><dd className="inline"><Link href={`/desk/people/${parent.id}`}>{parent.first_name} {parent.last_name}</Link></dd></div> : null}
+              {l.prospect_age ? <div><dt className="inline text-fg-secondary">Age </dt><dd className="inline">{l.prospect_age}</dd></div> : null}
+              <div><dt className="inline text-fg-secondary">Email </dt><dd className="inline">{contact?.email ? <a href={`mailto:${contact.email}`}>{contact.email}</a> : "—"}</dd></div>
+              <div><dt className="inline text-fg-secondary">Phone </dt><dd className="inline">{contact?.phone ? <a href={`tel:${contact.phone}`}>{contact.phone}</a> : "—"}{parent && parent.phone ? <span className="text-fg-muted"> · {parent.phone_sms_consent ? "OK to text" : "no text consent"}</span> : null}</dd></div>
               <div><dt className="inline text-fg-secondary">Source </dt><dd className="inline">{l.source ?? l.people?.source ?? "—"}</dd></div>
               {Object.entries(utm).map(([k, v]) => <div key={k}><dt className="inline text-fg-secondary">{k} </dt><dd className="inline">{v}</dd></div>)}
               <div><dt className="inline text-fg-secondary">Interested in </dt><dd className="inline">{(programs ?? []).map((p) => p.name).join(", ") || "—"}</dd></div>
