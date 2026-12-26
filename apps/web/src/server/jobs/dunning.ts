@@ -13,13 +13,17 @@ interface DunningState {
   attempts?: number;
   last_error?: string;
   next_step_on?: string | null;
+  /** A charge was really tried and failed (as opposed to an invoice nobody paid). */
+  attempted?: boolean;
   history?: { step: number; day: number; on: string; results: string[] }[];
 }
 
 /**
  * Daily dunning (F7.5). For each unpaid invoice in dunning — a failed autopay (dunning_state.failed_on) or
  * simply past due (enters on its due date) — runs the tenant's policy steps that have come due since it
- * failed: retry the card, queue payment_failed_N email/SMS with a pay/update-card link, and at the step
+ * failed, at most one step per invoice per run (a missed week never becomes three messages and a suspension in
+ * one morning). Within a step the card is retried first; the family is only written to if that didn't work.
+ * Invoices nobody tried to charge get a plain "overdue" reminder, never "your payment failed". Steps: retry the card, queue payment_failed_N email/SMS with a pay/update-card link, and at the step
  * that says so suspend the membership (past_due → suspended). Steps run at most once (dunning_state.stage);
  * settling the invoice by any means ends dunning and restores the membership (trigger app.invoice_settled).
  */
@@ -37,9 +41,22 @@ export const dunning: Job = async ({ db, now, tenantId, log }) => {
   const ai = aiForJob(db);
   const bump = (k: string, n = 1) => (stats[k] = Number(stats[k] ?? 0) + n);
 
+  const failures: string[] = [];
   for (const e of ents ?? []) {
     const t = e.tenants;
     if (!t) continue;
+    try {
+      await dunTenant(t);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      log.error({ tenant_id: t.id, err: message }, "dunning failed for tenant");
+      failures.push(`${t.id}: ${message}`);
+    }
+  }
+  if (failures.length) throw new Error(`Dunning failed for ${failures.length} school(s): ${failures.join("; ")}`);
+  return stats;
+
+  async function dunTenant(t: NonNullable<NonNullable<typeof ents>[number]["tenants"]>): Promise<void> {
     const today = todayIn(t.timezone, now);
     const { data: policy } = await db.from("dunning_policies").select("steps").eq("tenant_id", t.id).eq("is_default", true).maybeSingle();
     // A8: AI-drafted follow-ups (Settings → AI): off | approve (drafts wait in Approvals) | auto (sent once the school has approved one).
@@ -59,7 +76,7 @@ export const dunning: Job = async ({ db, now, tenantId, log }) => {
       if ((state as { resolved_at?: string }).resolved_at) continue;
       const failedOn = state.failed_on ?? inv.due_at;
       const done = state.stage ?? 0;
-      const due = dueDunningSteps(steps, failedOn, today, done);
+      const due = dueDunningSteps(steps, failedOn, today, done).slice(0, 1);
       if (!due.length) continue;
       bump("invoices");
       if (inv.membership_id) await db.from("memberships").update({ status: "past_due" }).eq("id", inv.membership_id).eq("status", "active");
@@ -68,20 +85,46 @@ export const dunning: Job = async ({ db, now, tenantId, log }) => {
       let stage = done;
       let lastError = state.last_error ?? "payment not received";
       let recovered = false;
+      let attempted = state.attempted ?? Boolean(state.failed_on);
       for (const idx of due) {
         const step = steps[idx];
         if (!step) continue;
         const results: string[] = [];
+        if (step.actions.includes("retry")) {
+          if (!stripe || !t.stripe_account_id || !t.stripe_onboarding_complete) {
+            bump("retry_skipped");
+            results.push(`retry not attempted: ${!stripe ? "Stripe isn't configured on this server" : "Stripe account not connected"}`);
+          } else {
+            bump("retries");
+            try {
+              const r = await chargeInvoiceWithCard(db, stripe, { tenantId: t.id, account: t.stripe_account_id, currency: t.currency }, inv.id, { attemptKey: `dunning:${idx}`, as: "service" });
+              results.push(`retry ${r.status}${r.error ? `: ${r.error}` : ""}`);
+              if (r.status === "succeeded" || r.status === "pending") {
+                recovered = true;
+                bump("recovered");
+              } else {
+                if (r.status === "failed") attempted = true;
+                if (r.error) lastError = r.error;
+              }
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              results.push(`retry error: ${message}`);
+              lastError = message;
+              attempted = true;
+            }
+          }
+        }
+        if (recovered) break;
         const channels = step.actions.filter((a): a is "email" | "sms" => a === "email" || a === "sms");
         const person = inv.households?.primary_payer_person_id ?? inv.person_id;
         const data = { amount: formatMoney(inv.balance_cents, t.currency), invoice_number: String(inv.number), link: `${appUrl}/home/wallet?invoice=${inv.id}`, error: lastError };
         const template = async () => {
-          const n = await db.rpc("dunning_notify", { p_tenant_id: t.id, p_template_key: `payment_failed_${Math.min(idx + 1, 3)}`, p_person_ids: [person as string], p_data: data, p_invoice_id: inv.id, p_channels: channels });
+          const n = await db.rpc("dunning_notify", { p_tenant_id: t.id, p_template_key: attempted ? `payment_failed_${Math.min(idx + 1, 3)}` : "payment_overdue", p_person_ids: [person as string], p_data: data, p_invoice_id: inv.id, p_channels: channels });
           bump("notices", n.data ?? 0);
           return n.data ?? 0;
         };
         if (channels.length && !person) results.push(`${channels.join("+")}: no recipient`);
-        else if (channels.length && aiMode !== "off") {
+        else if (channels.length && aiMode !== "off" && attempted) {
           try {
             const { data: m } = inv.membership_id ? await db.from("memberships").select("starts_at").eq("id", inv.membership_id).maybeSingle() : { data: null };
             const { count: cards } = await db.from("payment_methods").select("id", { count: "exact", head: true }).eq("household_id", inv.household_id).eq("status", "active");
@@ -112,38 +155,14 @@ export const dunning: Job = async ({ db, now, tenantId, log }) => {
           const n = await template();
           results.push(`${channels.join("+")} queued (${n})`);
         }
-        for (const action of step.actions) {
-          if (action === "retry") {
-            if (!stripe || !t.stripe_account_id || !t.stripe_onboarding_complete) {
-              bump("retry_skipped");
-              results.push(`retry not attempted: ${!stripe ? "Stripe isn't configured on this server" : "Stripe account not connected"}`);
-              continue;
-            }
-            bump("retries");
-            try {
-              const r = await chargeInvoiceWithCard(db, stripe, { tenantId: t.id, account: t.stripe_account_id, currency: t.currency }, inv.id, { attemptKey: `dunning:${idx}`, as: "service" });
-              results.push(`retry ${r.status}${r.error ? `: ${r.error}` : ""}`);
-              if (r.status === "succeeded" || r.status === "pending") {
-                recovered = true;
-                bump("recovered");
-                break;
-              }
-              if (r.error) lastError = r.error;
-            } catch (err) {
-              const message = err instanceof Error ? err.message : String(err);
-              results.push(`retry error: ${message}`);
-              lastError = message;
-            }
-          } else if (action === "suspend" && inv.membership_id) {
-            const { data: s } = await db.from("memberships").update({ status: "suspended" }).eq("id", inv.membership_id).in("status", ["active", "past_due"]).select("id");
-            if (s?.length) bump("suspended");
-            results.push("membership suspended");
-          }
+        if (step.actions.includes("suspend") && inv.membership_id) {
+          const { data: s } = await db.from("memberships").update({ status: "suspended" }).eq("id", inv.membership_id).in("status", ["active", "past_due"]).select("id");
+          if (s?.length) bump("suspended");
+          results.push("membership suspended");
         }
         stage = idx + 1;
         bump("steps");
         history.push({ step: idx + 1, day: step.day, on: today, results });
-        if (recovered) break;
       }
       if (recovered) {
         log.info({ tenant_id: t.id, invoice: inv.id }, "dunning retry recovered the payment");
@@ -151,9 +170,8 @@ export const dunning: Job = async ({ db, now, tenantId, log }) => {
       }
       const next = steps[stage];
       await db.from("invoices").update({
-        dunning_state: { ...state, failed_on: failedOn, stage, last_error: lastError, history, next_step_on: next ? addDaysStr(failedOn, next.day) : null },
+        dunning_state: { ...state, failed_on: failedOn, attempted, stage, last_error: lastError, history, next_step_on: next ? addDaysStr(failedOn, next.day) : null },
       }).eq("id", inv.id);
     }
   }
-  return stats;
 };

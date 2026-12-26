@@ -7,6 +7,8 @@ import { chargeInvoiceWithCard } from "../billing/charge";
 import type { Job, JobStats } from "./types";
 
 const LIVE = ["active", "trial", "past_due", "on_hold"];
+/** Autopay is attempted for run invoices this recent, so connecting Stripe late never charges old ones by surprise. */
+const AUTOPAY_WINDOW_DAYS = 3;
 const MAX_PERIODS = 12; // catch-up bound for a membership whose next_bill_at is far in the past
 
 interface DueMembership {
@@ -28,7 +30,9 @@ interface DueMembership {
  * Daily billing run (F7.4). Per tenant with Billing: date-driven membership transitions, then one invoice
  * per due (membership, period) — family discount by rank within the household, holds prorated, tax by
  * class — created atomically with the next_bill_at advance (unique per period, so re-runs are no-ops),
- * then autopay attempts through Stripe when it is configured. `params.now` (via the job route, non-prod)
+ * then autopay attempts through Stripe when it is configured. Autopay picks up every recent unpaid run invoice
+ * that has no payment attempt yet (not just the ones created by this run), so a run that dies between invoicing
+ * and charging is finished by the next one. One school's failure never stops the others. `params.now` (via the job route, non-prod)
  * pins "today".
  */
 export const billingRun: Job = async ({ db, now, tenantId, log }) => {
@@ -43,6 +47,7 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
   const stats: JobStats = { tenants: tenants.size, invoices: 0, amount_cents: 0, charges_attempted: 0, charges_succeeded: 0, charges_failed: 0, autopay_skipped: 0, past_due: 0 };
   const bump = (k: string, n = 1) => (stats[k] = Number(stats[k] ?? 0) + n);
 
+  const failures: string[] = [];
   for (const [tid, t] of tenants) {
     const today = todayIn(t.timezone, now);
     const errors: string[] = [];
@@ -67,11 +72,6 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
         .lte("next_bill_at", today);
       if (dueErr) throw new Error(`memberships: ${dueErr.message}`);
       const due = (dueRows ?? []) as unknown as DueMembership[];
-      if (!due.length) {
-        await db.from("billing_runs").update({ status: "ok" }).eq("id", run?.id ?? "");
-        continue;
-      }
-
       // Household ranking for family discounts uses every live membership at its full price.
       const householdIds = [...new Set(due.map((m) => m.household_id))];
       const { data: live } = await db.from("memberships").select("id, household_id, price_override_cents, membership_plans(price_cents)").in("household_id", householdIds).in("status", LIVE);
@@ -82,7 +82,6 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
         byHousehold.set(m.household_id, list);
       }
 
-      const toCharge: { invoiceId: string; m: DueMembership; total: number }[] = [];
       for (const m of due) {
         const plan = m.membership_plans;
         if (!plan || !plan.interval || !["recurring", "contract"].includes(plan.kind)) continue;
@@ -111,11 +110,22 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
           if (invoiceId) {
             created++;
             amount += invoice.totalCents;
-            if (m.autopay && m.payment_method_id && invoice.totalCents > 0) toCharge.push({ invoiceId, m, total: invoice.totalCents });
           }
           periodStart = periodEnd;
         }
       }
+
+      const { data: unpaid, error: upErr } = await db
+        .from("invoices")
+        .select("id, dunning_state, memberships!inner(autopay, payment_method_id, status), payments(id)")
+        .eq("tenant_id", tid).eq("source", "billing_run").in("status", ["open", "past_due"]).gt("balance_cents", 0)
+        .gte("due_at", addDaysStr(today, -AUTOPAY_WINDOW_DAYS)).lte("due_at", today)
+        .eq("memberships.autopay", true).not("memberships.payment_method_id", "is", null).in("memberships.status", ["active", "past_due", "on_hold"])
+        .order("number");
+      if (upErr) throw new Error(`autopay invoices: ${upErr.message}`);
+      const toCharge = (unpaid ?? [])
+        .filter((i) => i.payments.length === 0 && !(i.dunning_state as { failed_on?: string } | null)?.failed_on)
+        .map((i) => ({ invoiceId: i.id, paymentMethodId: i.memberships.payment_method_id }));
 
       // Autopay: only with Stripe configured and the school connected — otherwise say so in the run.
       if (toCharge.length && (!stripe || !t.stripe_account_id || !t.stripe_onboarding_complete)) {
@@ -127,7 +137,8 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
           const failed = (message: string) => db.from("invoices").update({ dunning_state: { attempts: 1, failed_on: today, stage: 0, last_error: message } }).eq("id", c.invoiceId);
           try {
             const r = await chargeInvoiceWithCard(db, stripe, { tenantId: tid, account: t.stripe_account_id, currency: t.currency }, c.invoiceId, {
-              attemptKey: `run:${today}`, paymentMethodId: c.m.payment_method_id, as: "service", description: "Membership",
+              // Stable per invoice: a rerun after a crash can't charge the card twice.
+              attemptKey: "autopay", paymentMethodId: c.paymentMethodId, as: "service", description: "Membership",
             });
             if (r.status === "succeeded" || r.status === "pending") bump("charges_succeeded");
             else {
@@ -147,11 +158,14 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
       const message = err instanceof Error ? err.message : String(err);
       log.error({ tenant_id: tid, err: message }, "billing run failed for tenant");
       await db.from("billing_runs").update({ status: "error", invoices_created: created, amount_cents: amount, charges_attempted: attempted, errors: [...errors, message] }).eq("id", run?.id ?? "");
-      throw err;
+      failures.push(`${tid}: ${message}`);
+      continue;
     }
     bump("invoices", created);
     bump("amount_cents", amount);
     bump("charges_attempted", attempted);
   }
+  // Every other school has been billed; now make the run itself fail loudly.
+  if (failures.length) throw new Error(`Billing failed for ${failures.length} of ${tenants.size} school(s): ${failures.join("; ")}`);
   return stats;
 };

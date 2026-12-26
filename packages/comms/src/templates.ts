@@ -82,6 +82,18 @@ export const SYSTEM_TEMPLATES: Record<string, SystemTemplate> = {
       },
     },
   },
+  payment_overdue: {
+    key: "payment_overdue",
+    description: "An invoice is past due and no payment was attempted",
+    variables: ["first_name", "school_name", "amount", "invoice_number", "link"],
+    channels: {
+      email: {
+        subject: "A reminder from {{school_name}}: {{amount}} is due",
+        body: "Hi {{first_name}},\n\nThis is a friendly reminder that {{amount}} for invoice #{{invoice_number}} is past due.\n\nYou can pay here, or at the front desk:\n{{link}}\n\nIf you've already paid, thank you, and please ignore this note.\n\n— {{school_name}}",
+      },
+      sms: { body: "{{school_name}}: a reminder that {{amount}} is past due. Pay here or at the desk: {{link}}" },
+    },
+  },
   payment_failed_1: {
     key: "payment_failed_1",
     description: "Dunning step 1: a payment didn't go through",

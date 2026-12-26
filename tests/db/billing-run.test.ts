@@ -101,7 +101,9 @@ describe("billing_run job", () => {
     }
     const [run] = await sql<{ errors: string[] }[]>`select errors from public.billing_runs where tenant_id = ${R} and run_date = '2026-11-01' order by created_at desc limit 1`;
     expect(run?.errors).toEqual(["1 autopay charge(s) not attempted: Stripe isn't configured on this server"]);
-    const [inv] = await sql`select status from public.invoices where membership_id = ${ids.b} and period_start = '2026-11-01'`;
-    expect(inv?.status).toBe("open");
+    // The invoice stays unpaid ("open", or "past_due" once the real calendar is past its fixed due date).
+    const [inv] = await sql`select status, balance_cents, total_cents from public.invoices where membership_id = ${ids.b} and period_start = '2026-11-01'`;
+    expect(["open", "past_due"]).toContain(inv?.status);
+    expect(inv?.balance_cents).toBe(inv?.total_cents);
   });
 });
