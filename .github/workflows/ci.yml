@@ -22,7 +22,6 @@ jobs:
           - 12111:12111
     env:
       AI_TRANSPORT: fixture
-      STRIPE_MOCK: "1"
       CI: "true"
     steps:
       - uses: actions/checkout@v4
