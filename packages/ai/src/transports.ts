@@ -6,7 +6,10 @@ import { AiError, type CompletionRequest, type CompletionResponse, type Embeddin
 export const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 
 /** Live transport: the OpenAI SDK pointed at OpenRouter (structured output, usage accounting). */
-export function liveTransport(opts: { apiKey: string; referer: string; title: string; baseURL?: string }): Transport {
+export function liveTransport(opts: { apiKey: string; referer: string; title: string; baseURL?: string; allowRetention?: boolean }): Transport {
+  // Prompts name children. Route only to providers that neither train on nor keep what they're sent; with none
+  // available OpenRouter refuses the call, which is the right outcome.
+  const provider = opts.allowRetention ? { data_collection: "deny" } : { data_collection: "deny", zdr: true };
   const client = new OpenAI({ baseURL: opts.baseURL ?? OPENROUTER_BASE_URL, apiKey: opts.apiKey, defaultHeaders: { "HTTP-Referer": opts.referer, "X-Title": opts.title } });
   return {
     kind: "live",
@@ -19,6 +22,7 @@ export function liveTransport(opts: { apiKey: string; referer: string; title: st
         response_format: { type: "json_schema" as const, json_schema: { name: req.taskId.replace(/[^a-zA-Z0-9_-]/g, "_"), schema: req.jsonSchema, strict: false } },
         // OpenRouter usage accounting: the response's usage carries the cost in credits (USD).
         usage: { include: true },
+        provider,
       };
       const res = await client.chat.completions.create(params as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
       const usage = res.usage as (OpenAI.Completions.CompletionUsage & { cost?: number }) | undefined;
@@ -33,7 +37,7 @@ export function liveTransport(opts: { apiKey: string; referer: string; title: st
       };
     },
     async embed(model: string, texts: string[]): Promise<EmbeddingResponse> {
-      const res = await client.embeddings.create({ model, input: texts });
+      const res = await client.embeddings.create({ model, input: texts, provider } as OpenAI.Embeddings.EmbeddingCreateParams);
       const usage = res.usage as (OpenAI.Embeddings.CreateEmbeddingResponse.Usage & { cost?: number }) | undefined;
       return { vectors: res.data.map((d) => d.embedding), model: res.model, tokens: usage?.prompt_tokens ?? 0, costCents: typeof usage?.cost === "number" ? usage.cost * 100 : null, fixture: false };
     },

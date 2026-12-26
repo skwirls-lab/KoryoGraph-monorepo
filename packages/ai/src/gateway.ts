@@ -37,6 +37,14 @@ export function jsonSchemaFor(schema: z.ZodType): Record<string, unknown> {
   return rest;
 }
 
+/** What the AI log may keep: text, never media. Base64 audio, images and documents are replaced by their size. */
+export function loggable(value: unknown): unknown {
+  if (typeof value === "string") return value.length > 400 && !/\s/.test(value.slice(0, 400)) ? `[media, ${Math.round((value.length * 3) / 4 / 1024)} KB]` : value;
+  if (Array.isArray(value)) return value.map(loggable);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, loggable(v)]));
+  return value;
+}
+
 export function createAi(cfg: AiConfig) {
   const log = async (base: Omit<AiRunRecord, "error" | "output"> & { error?: string | null; output?: unknown }) =>
     cfg.store.logRun({ output: null, error: null, ...base }).catch(() => null);
@@ -44,7 +52,7 @@ export function createAi(cfg: AiConfig) {
   const preflight = async (tier: Tier, taskId: string, ctx: AiContext, hash: string, input: unknown, maxCostCents: number) => {
     const live = cfg.transport.kind === "live";
     const model = live ? cfg.models[tier] ?? null : "fixture";
-    const base = { tenantId: ctx.tenantId, userId: ctx.userId ?? null, taskId, tier, model, transport: cfg.transport.kind, inputHash: hash, input, tokensIn: 0, tokensOut: 0, costCents: 0, latencyMs: 0, attempts: 0 } as const;
+    const base = { tenantId: ctx.tenantId, userId: ctx.userId ?? null, taskId, tier, model, transport: cfg.transport.kind, inputHash: hash, input: loggable(input), tokensIn: 0, tokensOut: 0, costCents: 0, latencyMs: 0, attempts: 0 } as const;
     if (live && !cfg.keyPresent) {
       const id = await log({ ...base, status: "no_key", error: "OPENROUTER_API_KEY is not set" });
       throw new AiError("no_key", "AI isn't configured: no OpenRouter API key.", id);
@@ -158,7 +166,7 @@ export function aiFromEnv(env: Env, store: AiStore, opts: { fixturesDir: string;
   const mode = aiTransportMode(env, apiKey);
   const models = Object.fromEntries(TIERS.map((t) => [t, env[`AI_MODEL_${t.toUpperCase()}`] || undefined]).filter(([, v]) => v)) as Partial<Record<Tier, string>>;
   const transport = mode === "live"
-    ? liveTransport({ apiKey: apiKey || "missing", referer: env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3100", title: "KoryoGraph" })
+    ? liveTransport({ apiKey: apiKey || "missing", referer: env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3100", title: "KoryoGraph", allowRetention: env.AI_ALLOW_PROVIDER_RETENTION === "1" })
     : fixtureTransport(opts.fixturesDir, { fallback: opts.fallback ?? env.AI_FIXTURE_FALLBACK === "1" });
   return createAi({ transport, models, keyPresent: Boolean(apiKey), store });
 }

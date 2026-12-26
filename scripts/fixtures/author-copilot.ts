@@ -101,7 +101,7 @@ for (const combo of COMBOS) {
   write("transcribe", transcribe.fixtureKey!({ audioBase64: "", format: "mp3", sha256 }), { output: { transcript: AB_TRANSCRIPT } });
   const [ari, bea, cal, dee, eli, ...rest] = AB.students;
   const jo = AB.students.find((s) => s.first === "Jo");
-  write("action_board", actionBoard.fixtureKey!({ className: "", transcript: AB_TRANSCRIPT, roster: [], skills: [] }), { output: {
+  write("action_board", actionBoard.fixtureKey!({ className: "", transcript: AB_TRANSCRIPT, source: "notes", roster: [], skills: [] }), { output: {
     attendance: [...[ari, bea, cal, dee, eli, ...rest.filter((s) => s.first !== "Jo")].map((s) => ({ personId: s!.id, evidence: `named as here tonight`, confidence: 0.95 })),
       { personId: jo!.id, evidence: "“I think Jo was in the back row but I'm not sure”", confidence: 0.45 }],
     skillNotes: [
@@ -270,7 +270,7 @@ for (const combo of COMBOS) {
   const sha256 = createHash("sha256").update(wav).digest("hex");
   write("transcribe", transcribe.fixtureKey!({ audioBase64: "", format: "mp3", sha256 }), { output: { transcript: DEMO_CLASS_TRANSCRIPT } });
   const P = DEMO_CLASS.present;
-  write("action_board", actionBoard.fixtureKey!({ className: "", transcript: DEMO_CLASS_TRANSCRIPT, roster: [], skills: [] }), { output: {
+  write("action_board", actionBoard.fixtureKey!({ className: "", transcript: DEMO_CLASS_TRANSCRIPT, source: "notes", roster: [], skills: [] }), { output: {
     attendance: [...Object.values(P).map((personId) => ({ personId, evidence: "named in tonight's list", confidence: 0.95 })),
       { personId: DEMO_CLASS.unsure.joesph, evidence: "“I think Joesph came in late at the back but I didn't see him check in”", confidence: 0.4 }],
     skillNotes: [

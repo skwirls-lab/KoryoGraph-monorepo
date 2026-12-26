@@ -1772,6 +1772,7 @@ export type Database = {
           created_by: string | null
           error: string | null
           id: string
+          media_deleted_at: string | null
           mime: string | null
           session_id: string
           size_bytes: number | null
@@ -1780,6 +1781,7 @@ export type Database = {
           storage_path: string | null
           tenant_id: string
           transcript: string | null
+          transcript_deleted_at: string | null
           updated_at: string
         }
         Insert: {
@@ -1790,6 +1792,7 @@ export type Database = {
           created_by?: string | null
           error?: string | null
           id?: string
+          media_deleted_at?: string | null
           mime?: string | null
           session_id: string
           size_bytes?: number | null
@@ -1798,6 +1801,7 @@ export type Database = {
           storage_path?: string | null
           tenant_id: string
           transcript?: string | null
+          transcript_deleted_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -1808,6 +1812,7 @@ export type Database = {
           created_by?: string | null
           error?: string | null
           id?: string
+          media_deleted_at?: string | null
           mime?: string | null
           session_id?: string
           size_bytes?: number | null
@@ -1816,6 +1821,7 @@ export type Database = {
           storage_path?: string | null
           tenant_id?: string
           transcript?: string | null
+          transcript_deleted_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -9925,6 +9931,7 @@ export type Database = {
           feedback: Json | null
           id: string
           keyframe_paths: string[]
+          media_deleted_at: string | null
           note: string | null
           person_id: string
           released_at: string | null
@@ -9936,7 +9943,7 @@ export type Database = {
           status: string
           tenant_id: string
           updated_at: string
-          video_path: string
+          video_path: string | null
         }
         Insert: {
           ai_run_id?: string | null
@@ -9950,6 +9957,7 @@ export type Database = {
           feedback?: Json | null
           id?: string
           keyframe_paths?: string[]
+          media_deleted_at?: string | null
           note?: string | null
           person_id: string
           released_at?: string | null
@@ -9961,7 +9969,7 @@ export type Database = {
           status?: string
           tenant_id: string
           updated_at?: string
-          video_path: string
+          video_path?: string | null
         }
         Update: {
           ai_run_id?: string | null
@@ -9975,6 +9983,7 @@ export type Database = {
           feedback?: Json | null
           id?: string
           keyframe_paths?: string[]
+          media_deleted_at?: string | null
           note?: string | null
           person_id?: string
           released_at?: string | null
@@ -9986,7 +9995,7 @@ export type Database = {
           status?: string
           tenant_id?: string
           updated_at?: string
-          video_path?: string
+          video_path?: string | null
         }
         Relationships: [
           {
@@ -13210,6 +13219,7 @@ export type Database = {
           created_by: string
           id: string
           session_id: string
+          source: string
           storage_path: string
           tenant_id: string
         }[]
@@ -13465,6 +13475,20 @@ export type Database = {
         Returns: undefined
       }
       mark_thread_read: { Args: { p_thread_id: string }; Returns: undefined }
+      media_deleted: {
+        Args: { p_ids: string[]; p_kind: string }
+        Returns: undefined
+      }
+      media_due_for_deletion: {
+        Args: { p_now: string; p_tenant_id?: string }
+        Returns: {
+          id: string
+          kind: string
+          paths: string[]
+          reason: string
+          tenant_id: string
+        }[]
+      }
       message_recipients: {
         Args: { p_person_ids: string[] }
         Returns: {
@@ -13537,6 +13561,10 @@ export type Database = {
           p_required_for: Json
         }
         Returns: string
+      }
+      purge_transcripts: {
+        Args: { p_now: string; p_tenant_id?: string }
+        Returns: Json
       }
       queue_prerendered: {
         Args: {

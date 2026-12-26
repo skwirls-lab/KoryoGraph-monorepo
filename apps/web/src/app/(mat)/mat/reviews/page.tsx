@@ -18,7 +18,7 @@ export default async function MatReviews() {
   const { data: subs } = subIds.length
     ? await ctx.supabase.from("technique_submissions").select("id, keyframe_paths, video_path, note").in("id", subIds)
     : { data: [] };
-  const paths = (subs ?? []).flatMap((s) => [...s.keyframe_paths, s.video_path]);
+  const paths = (subs ?? []).flatMap((s) => [...s.keyframe_paths, ...(s.video_path ? [s.video_path] : [])]);
   const { data: signed } = paths.length ? await ctx.supabase.storage.from("tenant-media").createSignedUrls(paths, 3600) : { data: [] };
   const url = new Map((signed ?? []).map((x) => [x.path, x.signedUrl]));
   const items: ReviewItem[] = [];

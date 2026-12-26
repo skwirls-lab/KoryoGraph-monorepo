@@ -8,6 +8,7 @@ import { Badge } from "@koryo/ui/components/ui/badge";
 import { Button } from "@koryo/ui/components/ui/button";
 import { selectClass } from "@/components/forms/select-field";
 import { autoMap, IMPORT_FIELDS, PRESETS, type FieldKey, type Mapping } from "@/lib/import/fields";
+import { uploadToStorage } from "@/lib/direct-upload";
 import { commitImportChunk, finishImport, rollbackImport, saveImportMapping, suggestImportMapping, uploadImport, validateImport, type ValidationReport } from "@/server/actions/imports";
 
 export function UploadImport() {
@@ -18,7 +19,7 @@ export function UploadImport() {
     <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => {
       e.preventDefault();
       const fd = new FormData(e.currentTarget);
-      start(async () => { setError(null); const r = await uploadImport(fd); if (r.ok) router.push(`/desk/people/import/${r.data.id}`); else setError(r.error); });
+      start(async () => { setError(null); const file = fd.get("file"); if (!(file instanceof File) || !file.size) { setError("Choose a CSV file."); return; } const up = await uploadToStorage(file, "imports"); if ("error" in up) { setError(up.error); return; } const r = await uploadImport(up.form); if (r.ok) router.push(`/desk/people/import/${r.data.id}`); else setError(r.error); });
     }}>
       <label className="space-y-1 text-sm"><span className="block font-medium">CSV file</span><input name="file" type="file" accept=".csv,text/csv" required className="block text-sm" /></label>
       <Button type="submit" disabled={pending}>{pending ? "Reading…" : "Upload"}</Button>

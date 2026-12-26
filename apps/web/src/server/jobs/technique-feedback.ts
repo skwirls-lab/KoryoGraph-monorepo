@@ -50,7 +50,7 @@ export const techniqueFeedbackJob: Job = async ({ db, tenantId, log }) => {
     try {
       const skill = s.skills;
       if (!skill) throw new Error("The skill no longer exists.");
-      const video = await download(db, s.video_path);
+      const video = await download(db, s.video_path ?? "");
       const { durationMs, frames } = await extractKeyframes(video, 6);
       if (durationMs > 61_000) throw new Error("The clip is longer than 60 seconds; please trim it and upload again.");
       const keyframePaths = frames.map((_, i) => `${s.tenant_id}/technique/${s.person_id}/${s.id}/kf-${i + 1}.jpg`);

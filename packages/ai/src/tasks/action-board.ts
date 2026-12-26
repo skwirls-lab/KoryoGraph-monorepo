@@ -14,7 +14,7 @@ export const transcribe: AiTask<TranscribeInput, z.infer<typeof transcribeOutput
   output: transcribeOutput,
   buildMessages: (i) => [
     { role: "user", content: [
-      { type: "text", text: "Transcribe this martial arts class recording verbatim. Return JSON {\"transcript\": \"…\"} with speaker changes on new lines." },
+      { type: "text", text: "Transcribe this recording from a martial arts school verbatim. It is either an instructor's spoken notes or a class; expect Korean and Japanese terms such as poomsae, taegeuk, dollyo chagi. Return JSON {\"transcript\": \"…\"} with speaker changes on new lines." },
       { type: "input_audio", input_audio: { data: i.audioBase64, format: i.format } },
     ] },
   ],
@@ -27,7 +27,9 @@ const confidence = z.number().min(0).max(1);
 export const actionBoardInput = z.object({
   className: z.string(),
   transcript: z.string().min(1).max(200_000),
-  roster: z.array(z.object({ personId: z.string(), name: z.string() })).max(80),
+  /** voice/notes = the instructor's summary afterwards; audio = the class itself. */
+  source: z.enum(["audio", "voice", "notes"]).default("audio"),
+  roster: z.array(z.object({ personId: z.string(), name: z.string(), booked: z.boolean().default(false), checkedIn: z.boolean().default(false), rank: z.string().nullable().default(null) })).max(80),
   skills: z.array(z.object({ id: z.string(), name: z.string() })).max(300),
 });
 export type ActionBoardInput = z.infer<typeof actionBoardInput>;
@@ -47,8 +49,8 @@ export const actionBoard: AiTask<ActionBoardInput, ActionBoardOutput> = {
   input: actionBoardInput,
   output: actionBoardOutput,
   buildMessages: (i) => [
-    { role: "system", content: `You turn a transcript of the martial arts class "${i.className}" into a draft action board for the instructor to approve. Match names heard to the roster (people may be called by first name or nickname) and use only roster personIds and listed skill ids — never invent ids. If a skill mentioned isn't in the list, set skillId to null. Mark signOff true only when the instructor clearly says a student has passed or mastered a skill. Give a confidence 0–1 for each row; use < 0.7 when a name match or statement is uncertain. Include an injury only when one is mentioned. Follow-ups are concrete tasks for staff.
-Roster:\n${i.roster.map((r) => `${r.personId}: ${r.name}`).join("\n")}
+    { role: "system", content: `You turn ${i.source === "audio" ? "a transcript of" : "an instructor's own notes about"} the martial arts class "${i.className}" into a draft action board for the instructor to approve. Match names heard to the roster (people may be called by first name or nickname) and use only roster personIds and listed skill ids — never invent ids. If a skill mentioned isn't in the list, set skillId to null. Mark signOff true only when the instructor clearly says a student has passed or mastered a skill. Give a confidence 0–1 for each row; use < 0.7 when a name match or statement is uncertain. Include an injury only when one is mentioned. If the speaker says everyone came except some people, list every roster member marked booked or checked in, minus the exceptions. Don't repeat attendance for people already checked in unless they're mentioned. Follow-ups are concrete tasks for staff.
+Roster:\n${i.roster.map((r) => `${r.personId}: ${r.name}${r.rank ? ` (${r.rank})` : ""}${r.checkedIn ? " [checked in]" : r.booked ? " [booked]" : ""}`).join("\n")}
 Skills:\n${i.skills.map((s) => `${s.id}: ${s.name}`).join("\n")}` },
     { role: "user", content: i.transcript },
   ],

@@ -14,6 +14,7 @@ import { SelectField, selectClass } from "@/components/forms/select-field";
 import { TextField } from "@/components/forms/text-field";
 import { useActionForm } from "@/components/forms/use-action-form";
 import { CATEGORY_LABELS, PRODUCT_CATEGORIES, productSchema } from "@/lib/validation/retail";
+import { uploadToStorage } from "@/lib/direct-upload";
 import { createProduct, removeProductImage, saveVariant, updateProduct, uploadProductImage } from "@/server/actions/retail";
 
 const categoryOptions = PRODUCT_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABELS[c] }));
@@ -144,11 +145,10 @@ export function ProductImages({ productId, images }: { productId: string; images
         e.preventDefault();
         const file = inputRef.current?.files?.[0];
         if (!file) return;
-        const fd = new FormData();
-        fd.set("productId", productId);
-        fd.set("file", file);
         start(async () => {
-          const r = await uploadProductImage(fd);
+          const up = await uploadToStorage(file, `products/${productId}`, { productId });
+          if ("error" in up) return void toast.error(up.error);
+          const r = await uploadProductImage(up.form);
           if (r.ok) toast.success("Image added");
           else toast.error(r.error);
           if (inputRef.current) inputRef.current.value = "";

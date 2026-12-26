@@ -42,6 +42,10 @@
       "schedule": "0 3 * * *"
     },
     {
+      "path": "/api/jobs/media_retention",
+      "schedule": "45 3 * * *"
+    },
+    {
       "path": "/api/jobs/outbox_dispatch",
       "schedule": "* * * * *"
     },

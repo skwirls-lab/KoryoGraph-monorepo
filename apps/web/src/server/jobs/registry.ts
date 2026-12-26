@@ -8,6 +8,7 @@ import { dunning } from "./dunning";
 import { kbScheduleDigest } from "./kb-schedule-digest";
 import { leadScoring } from "./lead-scoring";
 import { materializeSessions } from "./materialize-sessions";
+import { mediaRetention } from "./media-retention";
 import { outboxDispatch } from "./outbox-dispatch";
 import { parentNarratives } from "./parent-narratives";
 import { scheduleSuggestionsJob } from "./schedule-suggestions";
@@ -29,6 +30,7 @@ export const JOBS: Record<string, Job> = {
   kb_schedule_digest: kbScheduleDigest,
   lead_scoring: leadScoring,
   materialize_sessions: materializeSessions,
+  media_retention: mediaRetention,
   outbox_dispatch: outboxDispatch,
   parent_narratives: parentNarratives,
   schedule_suggestions: scheduleSuggestionsJob,

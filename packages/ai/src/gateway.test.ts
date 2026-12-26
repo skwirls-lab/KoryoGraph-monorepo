@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { aiFromEnv, aiTransportMode, createAi, parseJson } from "./gateway";
+import { aiFromEnv, aiTransportMode, createAi, parseJson, loggable } from "./gateway";
 import { inputHash } from "./hash";
 import { fixtureEmbedding, fixtureTransport } from "./transports";
 import { AiError, type AiRunRecord, type AiStore, type AiTask, type CompletionRequest, type Transport } from "./types";
@@ -43,6 +43,15 @@ function scripted(contents: string[], opts: { cost?: number | null; fail?: boole
 }
 
 const ctx = { tenantId: "t1", userId: "u1" };
+
+describe("loggable", () => {
+  it("drops media from the log and keeps words", () => {
+    const audio = Buffer.alloc(3000, 7).toString("base64");
+    const words = "Leo nailed his low block tonight. ".repeat(40);
+    expect(loggable({ audioBase64: audio, frames: [audio, audio], transcript: words, sha256: "a".repeat(64) }))
+      .toEqual({ audioBase64: "[media, 3 KB]", frames: ["[media, 3 KB]", "[media, 3 KB]"], transcript: words, sha256: "a".repeat(64) });
+  });
+});
 
 describe("runTask", () => {
   it("returns validated output, logs an ok run and prices tokens when the provider doesn't report cost", async () => {

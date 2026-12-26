@@ -1,6 +1,5 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { AiError, importMapping } from "@koryo/ai";
 import type { Json } from "@koryo/db/types";
 import { revalidatePath } from "next/cache";
@@ -12,6 +11,7 @@ import { aiFor } from "../ai";
 import { getCtx } from "../context";
 import { columnShape, importLookups, loadImportFile, parseCsv } from "../imports";
 import { authorize } from "../lib/authorize";
+import { storedUpload } from "../lib/stored-upload";
 
 const need = { permission: "people.write" } as const;
 const CHUNK = 50;
@@ -23,20 +23,16 @@ export async function uploadImport(form: FormData): Promise<ActionResult<{ id: s
   const ctx = await getCtx();
   const denied = authorize(ctx, need);
   if (denied) return denied;
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size < 10) return fail("Choose a CSV file.");
-  if (file.size > 5 * 1024 * 1024) return fail("Files can be up to 5 MB (about 20,000 rows).");
-  if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") return fail("Save the spreadsheet as CSV first (File → Save as → CSV).");
-  const text = await file.text();
-  const { headers, records } = parseCsv(text);
-  if (headers.length < 2 || !records.length) return fail("That file has no header row or no data rows.");
-  if (records.length > 20_000) return fail("That's more than 20,000 rows; split the file.");
+  const file = await storedUpload(ctx, form, "imports", 5 * 1024 * 1024);
+  if ("error" in file) return fail(file.error);
+  const refuse = async (message: string) => { await file.discard(); return fail(message); };
+  if (!/\.csv$/i.test(file.name) && file.mime !== "text/csv") return refuse("Save the spreadsheet as CSV first (File → Save as → CSV).");
+  const { headers, records } = parseCsv((await file.bytes()).toString("utf8"));
+  if (headers.length < 2 || !records.length) return refuse("That file has no header row or no data rows.");
+  if (records.length > 20_000) return refuse("That's more than 20,000 rows; split the file.");
   const preset = detectPreset(headers);
-  const path = `${ctx.tenantId}/imports/${randomUUID()}.csv`;
-  const { error: upErr } = await ctx.supabase.storage.from("tenant-media").upload(path, new Blob([text], { type: "text/csv" }), { contentType: "text/csv" });
-  if (upErr) return fail("Couldn't store the file.");
   const { data, error } = await ctx.supabase.from("imports").insert({
-    tenant_id: ctx.tenantId as string, file_name: file.name.slice(0, 200), storage_path: path, preset, headers, row_count: records.length,
+    tenant_id: ctx.tenantId as string, file_name: file.name, storage_path: file.path, preset, headers, row_count: records.length,
     mapping: autoMap(headers, preset) as unknown as Json, created_by: ctx.userId,
   }).select("id").single();
   if (error || !data) return fail("Couldn't start the import.");

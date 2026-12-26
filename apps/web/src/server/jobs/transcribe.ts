@@ -21,7 +21,7 @@ export const transcribeJob: Job = async ({ db, tenantId, log }) => {
       const sha256 = createHash("sha256").update(original).digest("hex");
       const t = await ai.runTask(transcribe, { audioBase64: mp3.toString("base64"), format: "mp3", sha256 }, { tenantId: rec.tenant_id, userId: rec.created_by });
       await db.from("class_recordings").update({ status: "transcribed", transcript: t.output.transcript }).eq("id", rec.id);
-      await buildBoard(db, ai, { id: rec.id, tenant_id: rec.tenant_id, session_id: rec.session_id, transcript: t.output.transcript }, rec.created_by);
+      await buildBoard(db, ai, { source: rec.source, id: rec.id, tenant_id: rec.tenant_id, session_id: rec.session_id, transcript: t.output.transcript }, rec.created_by);
       stats.ready = Number(stats.ready) + 1;
     } catch (err) {
       const message = err instanceof AiError

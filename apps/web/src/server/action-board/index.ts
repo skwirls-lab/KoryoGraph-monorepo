@@ -23,7 +23,7 @@ export type BoardPayload = z.infer<typeof boardPayloadSchema>;
 export async function sessionContext(db: Db, sessionId: string) {
   const [{ data: session }, { data: roster }] = await Promise.all([
     db.from("class_sessions").select("id, tenant_id, name, program_ids").eq("id", sessionId).maybeSingle(),
-    db.from("v_class_roster").select("person_id, display_name, enrollment_id").eq("session_id", sessionId),
+    db.from("v_class_roster").select("person_id, display_name, enrollment_id, booking_status, attended, rank_name").eq("session_id", sessionId),
   ]);
   if (!session) return null;
   const { data: ranks } = session.program_ids.length ? await db.from("ranks").select("id").in("program_id", session.program_ids) : { data: [] };
@@ -36,7 +36,7 @@ export async function sessionContext(db: Db, sessionId: string) {
   for (const r of (req ?? []) as { skills: { id: string; name: string } | null }[]) if (r.skills) skills.set(r.skills.id, r.skills.name);
   return {
     session,
-    roster: (roster ?? []).filter((r) => r.person_id).map((r) => ({ personId: r.person_id as string, name: r.display_name ?? "", enrollmentId: r.enrollment_id })),
+    roster: (roster ?? []).filter((r) => r.person_id).map((r) => ({ personId: r.person_id as string, name: r.display_name ?? "", enrollmentId: r.enrollment_id, booked: r.booking_status === "booked" || r.booking_status === "attended", checkedIn: Boolean(r.attended), rank: r.rank_name })),
     skills: [...skills.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
@@ -45,11 +45,11 @@ export async function sessionContext(db: Db, sessionId: string) {
  * Analyse a transcript into a draft board and file it in Approvals. Everything the model returns is checked
  * against the real roster and skill list; rows about unknown people or skills are dropped (and counted).
  */
-export async function buildBoard(db: Db, ai: Ai, recording: { id: string; tenant_id: string; session_id: string; transcript: string }, userId: string | null): Promise<{ approvalId: string; fixture: boolean }> {
+export async function buildBoard(db: Db, ai: Ai, recording: { id: string; tenant_id: string; session_id: string; transcript: string; source?: string }, userId: string | null): Promise<{ approvalId: string; fixture: boolean }> {
   const ctx = await sessionContext(db, recording.session_id);
   if (!ctx) throw new Error("Class not found.");
   await db.from("class_recordings").update({ status: "analyzing", error: null }).eq("id", recording.id);
-  const r = await ai.runTask(actionBoard, { className: ctx.session.name, transcript: recording.transcript, roster: ctx.roster.map(({ personId, name }) => ({ personId, name })), skills: ctx.skills }, { tenantId: recording.tenant_id, userId });
+  const r = await ai.runTask(actionBoard, { className: ctx.session.name, transcript: recording.transcript, source: recording.source ?? "notes", roster: ctx.roster.slice(0, 80).map(({ personId, name, booked, checkedIn, rank }) => ({ personId, name, booked, checkedIn, rank })), skills: ctx.skills }, { tenantId: recording.tenant_id, userId });
   const who = new Map(ctx.roster.map((p) => [p.personId, p]));
   const skillName = new Map(ctx.skills.map((s) => [s.id, s.name]));
   let ignored = 0;

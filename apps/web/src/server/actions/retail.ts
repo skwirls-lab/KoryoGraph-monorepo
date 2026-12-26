@@ -9,6 +9,7 @@ import { parseMoney } from "@/lib/curriculum";
 import { PRODUCT_CATEGORIES, productSchema, supplierSchema, variantSchema, type ProductInput, type SupplierInput, type VariantInput } from "@/lib/validation/retail";
 import { getCtx } from "../context";
 import { authorize } from "../lib/authorize";
+import { storedUpload } from "../lib/stored-upload";
 
 const need = { permission: "inventory.manage", module: "retail" } as const;
 const skuPart = (s: string) => s.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toUpperCase().slice(0, 24);
@@ -90,19 +91,15 @@ export async function uploadProductImage(form: FormData): Promise<ActionResult> 
   const denied = authorize(ctx, need);
   if (denied) return denied;
   const productId = String(form.get("productId") ?? "");
-  const file = form.get("file");
-  if (!z.uuid().safeParse(productId).success || !(file instanceof File) || file.size === 0) return fail("Choose an image.");
-  if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.type)) return fail("Images must be PNG, JPEG, WebP or GIF.");
-  if (file.size > 5 * 1024 * 1024) return fail("Images must be 5 MB or smaller.");
+  if (!z.uuid().safeParse(productId).success) return fail("Choose an image.");
+  const file = await storedUpload(ctx, form, `products/${productId}`, 5 * 1024 * 1024);
+  if ("error" in file) return fail(file.error);
+  if (!/^image\/(png|jpe?g|webp|gif)$/.test(file.mime)) { await file.discard(); return fail("Images must be PNG, JPEG, WebP or GIF."); }
   const { data: p } = await ctx.supabase.from("products").select("id, images").eq("id", productId).maybeSingle();
   if (!p) return fail("Product not found.");
-  const ext = file.type.split("/")[1]?.replace("jpeg", "jpg") ?? "img";
-  const path = `${ctx.tenantId}/products/${productId}/${crypto.randomUUID()}.${ext}`;
-  const { error: upErr } = await ctx.supabase.storage.from("tenant-media").upload(path, file, { contentType: file.type });
-  if (upErr) return fail("Couldn't upload the image.");
-  const { error } = await ctx.supabase.from("products").update({ images: [...p.images, path] }).eq("id", productId);
+  const { error } = await ctx.supabase.from("products").update({ images: [...p.images, file.path] }).eq("id", productId);
   if (error) {
-    await ctx.supabase.storage.from("tenant-media").remove([path]);
+    await file.discard();
     return fail("Couldn't save the image.");
   }
   revalidatePath(`/desk/retail/products/${productId}`);

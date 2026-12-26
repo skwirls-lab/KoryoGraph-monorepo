@@ -45,6 +45,7 @@ test.describe("@m4 action board", () => {
     await page.goto(`/mat/session/${AB.session}`);
     const panel = page.getByRole("region", { name: "After class: action board" });
     await expect(panel).toBeVisible();
+    await panel.getByText("Record a whole class instead").click();
     await panel.locator('input[type="file"]').setInputFiles(path.join(process.cwd(), "tests/fixtures/audio/class-short.wav"));
     await expect(panel.getByRole("list", { name: "Recordings" })).toContainText("Waiting to transcribe");
     const run = await request.post(`/api/jobs/transcribe?tenant=${R}`, { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
@@ -73,13 +74,16 @@ test.describe("@m4 action board", () => {
     expect(jo?.n).toBe(0);
   });
 
-  test("a minor on the roster without AI-processing consent turns recording off (manual mode stays)", async ({ page }) => {
+  test("a minor on the roster without AI-processing consent turns class recording off; the voice debrief stays", async ({ page }) => {
     await sql`insert into people (id, tenant_id, first_name, last_name, dob, type_flags, status) values (${KID}, ${R}, 'Kid', 'Boardtest', current_date - interval '9 years', '{student}', 'active') on conflict (id) do nothing`;
     await sql`insert into enrollments (tenant_id, person_id, program_id, current_rank_id) values (${R}, ${KID}, ${AB.program}, ${AB.rank1})`;
     await page.goto(`/mat/session/${AB.session}`);
     const panel = page.getByRole("region", { name: "After class: action board" });
+    await expect(panel.getByRole("button", { name: "Start talking" })).toBeEnabled();
+    await panel.getByText("Record a whole class instead").click();
     await expect(panel).toContainText("no AI-processing consent for Kid Boardtest");
-    await expect(panel.getByRole("button", { name: "Record", exact: true })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Record class" })).toHaveCount(0);
+    await panel.getByRole("button", { name: "Type", exact: true }).click();
     await expect(panel.getByLabel("What happened in class?")).toBeVisible();
     await expectNoSeriousA11yViolations(page);
   });

@@ -29,7 +29,7 @@ alter table public.class_recordings add column claimed_at timestamptz, add colum
 alter table public.technique_submissions add column claimed_at timestamptz, add column attempts int not null default 0;
 
 create or replace function public.claim_recordings(p_tenant_id uuid default null, p_limit int default 2)
-returns table (id uuid, tenant_id uuid, session_id uuid, storage_path text, created_by uuid) language plpgsql security definer set search_path = ''
+returns table (id uuid, tenant_id uuid, session_id uuid, storage_path text, created_by uuid, source text) language plpgsql security definer set search_path = ''
 as $$
 #variable_conflict use_column
 begin
@@ -40,7 +40,7 @@ begin
     update public.class_recordings r set status = 'transcribing', error = null, claimed_at = now(), attempts = r.attempts + 1
      where r.id in (select x.id from public.class_recordings x where x.status = 'uploaded' and x.source <> 'notes' and x.storage_path is not null and (p_tenant_id is null or x.tenant_id = p_tenant_id)
                      order by x.created_at limit p_limit for update skip locked)
-    returning r.id, r.tenant_id, r.session_id, r.storage_path, r.created_by;
+    returning r.id, r.tenant_id, r.session_id, r.storage_path, r.created_by, r.source;
 end;
 $$;
 create or replace function public.claim_technique(p_tenant_id uuid default null, p_limit int default 3)

@@ -11,6 +11,7 @@ import { Label } from "@koryo/ui/components/ui/label";
 import { selectClass } from "@/components/forms/select-field";
 import { INTAKE_CONFIDENT, type IntakePayload } from "@/lib/intake";
 import { decideApproval } from "@/server/actions/approvals";
+import { uploadToStorage } from "@/lib/direct-upload";
 import { uploadPackingSlip } from "@/server/actions/intake";
 
 export function SlipUpload() {
@@ -25,9 +26,9 @@ export function SlipUpload() {
           e.target.value = "";
           if (!f) return;
           start(async () => {
-            const form = new FormData();
-            form.set("file", f);
-            const r = await uploadPackingSlip(form);
+            const up = await uploadToStorage(f, "intake");
+            if ("error" in up) return void toast.error(up.error);
+            const r = await uploadPackingSlip(up.form);
             if (r.ok) toast.success("Read the slip — check the lines below"); else toast.error(r.error);
             router.refresh();
           });

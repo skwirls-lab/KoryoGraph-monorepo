@@ -11,6 +11,7 @@ import { notify } from "../comms";
 import { getCtx } from "../context";
 import { storeSignaturePdf } from "../documents/render";
 import { authorize } from "../lib/authorize";
+import { storedUpload } from "../lib/stored-upload";
 import { logger } from "../log";
 
 const publishSchema = z.object({
@@ -97,19 +98,15 @@ export async function uploadDocument(form: FormData): Promise<ActionResult> {
   if (denied) return denied;
   const personId = z.uuid().safeParse(form.get("personId"));
   const kind = z.enum(["medical", "photo", "certificate", "id", "contract", "other"]).safeParse(form.get("kind"));
-  const file = form.get("file");
-  if (!personId.success || !kind.success || !(file instanceof File) || file.size === 0) return fail("Choose a file to upload.");
-  if (file.size > 10 * 1024 * 1024) return fail("Files must be 10 MB or smaller.");
-  const safeName = file.name.replace(/[^\w.\- ]+/g, "_").slice(-80);
-  const path = `${ctx.tenantId}/people/${personId.data}/${randomUUID()}-${safeName}`;
-  const { error: upErr } = await ctx.supabase.storage.from("tenant-media").upload(path, file, { contentType: file.type || "application/octet-stream" });
-  if (upErr) return fail("Upload failed.");
+  if (!personId.success || !kind.success) return fail("Choose a file to upload.");
+  const file = await storedUpload(ctx, form, `people/${personId.data}`, 10 * 1024 * 1024);
+  if ("error" in file) return fail(file.error);
   const { error } = await ctx.supabase.from("documents").insert({
-    tenant_id: ctx.tenantId as string, person_id: personId.data, kind: kind.data, name: file.name.slice(0, 200), storage_path: path,
-    mime: file.type || null, size: file.size, uploaded_by: ctx.userId,
+    tenant_id: ctx.tenantId as string, person_id: personId.data, kind: kind.data, name: file.name, storage_path: file.path,
+    mime: file.mime, size: file.size, uploaded_by: ctx.userId,
   });
   if (error) {
-    await ctx.supabase.storage.from("tenant-media").remove([path]);
+    await file.discard();
     return fail("Couldn't save the document.");
   }
   revalidatePath(`/desk/people/${personId.data}`);

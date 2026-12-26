@@ -7,6 +7,7 @@ import { aiFor } from "../ai";
 import { getCtx } from "../context";
 import { draftIntake, INTAKE_TYPES } from "../intake";
 import { authorize } from "../lib/authorize";
+import { storedUpload } from "../lib/stored-upload";
 
 /** Upload a packing slip → vision reads the lines → each line matched to a variant → draft in Approvals. */
 export async function uploadPackingSlip(form: FormData): Promise<ActionResult<{ approvalId: string }>> {
@@ -14,12 +15,11 @@ export async function uploadPackingSlip(form: FormData): Promise<ActionResult<{ 
   const denied = authorize(ctx, { permission: "inventory.manage", module: "retail" });
   if (denied) return denied;
   if (!ctx.modules.has("intelligence")) return fail("Reading packing slips is part of the Intelligence module. Adjust stock by hand in Inventory.");
-  const file = form.get("file");
-  if (!(file instanceof File) || file.size < 100) return fail("Choose a packing slip (photo or PDF).");
-  const mime = INTAKE_TYPES.find((t) => t === file.type);
-  if (!mime) return fail("Use a PNG, JPEG, WebP or PDF.");
-  if (file.size > 8 * 1024 * 1024) return fail("Files can be up to 8 MB.");
-  const bytes = Buffer.from(await file.arrayBuffer());
+  const file = await storedUpload(ctx, form, "intake", 8 * 1024 * 1024);
+  if ("error" in file) return fail(file.error);
+  const mime = INTAKE_TYPES.find((t) => t === file.mime);
+  if (!mime) { await file.discard(); return fail("Use a PNG, JPEG, WebP or PDF."); }
+  const bytes = await file.bytes();
   try {
     const r = await draftIntake(ctx.supabase, aiFor(ctx), { tenantId: ctx.tenantId as string, userId: ctx.userId, bytes, mime, fileName: file.name });
     if ("error" in r) return fail(r.error);
