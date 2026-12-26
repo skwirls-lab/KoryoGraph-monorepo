@@ -10,14 +10,14 @@ export const SCHOOL_SETTINGS = {
     video_days: z.number().int().min(7).max(365),
     transcript_days: z.number().int().min(7).max(365),
   }).partial(),
-  ai: z.object({ narratives: z.enum(["approve", "auto"]) }).partial(),
+  ai: z.object({ narratives: z.enum(["approve", "auto"]), lead_replies: z.enum(["off", "approve", "auto"]) }).partial(),
 } as const;
 export type SettingsGroup = keyof typeof SCHOOL_SETTINGS;
 
 export const DEFAULTS = {
   attendance: { enforce: "warn" },
   privacy: { audio_days: 7, video_days: 90, transcript_days: 60 },
-  ai: { narratives: "approve" },
+  ai: { narratives: "approve", lead_replies: "approve" },
 } as const;
 
 type Raw = Record<string, unknown> | null | undefined;
@@ -31,3 +31,7 @@ export const privacySettings = (settings: unknown): { audio_days: number; video_
   return { audio_days: n("audio_days"), video_days: n("video_days"), transcript_days: n("transcript_days") };
 };
 export const narrativeMode = (settings: unknown): "approve" | "auto" => (group(settings, "ai").narratives === "auto" ? "auto" : "approve");
+export const leadReplyMode = (settings: unknown): "off" | "approve" | "auto" => {
+  const v = group(settings, "ai").lead_replies;
+  return v === "off" || v === "auto" ? v : DEFAULTS.ai.lead_replies;
+};

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@koryo/ui/components/ui/button";
 import { Input } from "@koryo/ui/components/ui/input";
 import { Label } from "@koryo/ui/components/ui/label";
+import { saveSchoolSettings } from "@/server/actions/school-settings";
 import { setAiBudget, setBillingRecoveryMode, testAiConnection } from "@/server/actions/ai-settings";
 
 export function TestConnection() {
@@ -61,6 +62,26 @@ export function BillingRecoveryMode({ mode }: { mode: string }) {
         <option value="approve">Draft, staff approve each one</option>
         <option value="auto">Draft and send (after the first approval)</option>
       </select>
+    </div>
+  );
+}
+
+/** One agent's autonomy, saved straight away. */
+export function AgentMode({ id, label, hint, setting, value, options }: { id: string; label: string; hint: string; setting: "narratives" | "lead_replies"; value: string; options: { value: string; label: string }[] }) {
+  const [v, setV] = useState(value);
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id}>{label}</Label>
+      <select id={id} aria-describedby={`${id}-hint`} className="block h-9 rounded-md border border-default bg-surface px-2 text-sm" value={v} disabled={pending} onChange={(e) => {
+        const next = e.target.value;
+        const prev = v;
+        setV(next);
+        start(async () => { const r = await saveSchoolSettings("ai", { [setting]: next }); if (r.ok) toast.success("Saved"); else { setV(prev); toast.error(r.error); } });
+      }}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <p id={`${id}-hint`} className="text-xs text-fg-muted">{hint}</p>
     </div>
   );
 }

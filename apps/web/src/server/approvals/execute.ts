@@ -1,7 +1,7 @@
 import "server-only";
 import { textToHtml } from "@koryo/comms";
 import type { Json } from "@koryo/db/types";
-import { messagePayloadSchema, narrativePayloadSchema, type ApprovalKind } from "@/lib/approvals";
+import { messagePayloadSchema, narrativePayloadSchema, taskPayloadSchema, type ApprovalKind } from "@/lib/approvals";
 import { intakePayloadSchema } from "@/lib/intake";
 import { techniquePayloadSchema } from "@/lib/technique";
 import { executeBoard } from "../action-board";
@@ -50,6 +50,18 @@ const EXECUTORS: Partial<Record<ApprovalKind, Executor>> = {
   billing_recovery: sendMessages,
   copilot_write: sendMessages,
   action_board: (ctx, item) => executeBoard(ctx.supabase, item.id, item.payload),
+  lead_reply: async (ctx, item) => {
+    const { data, error } = await ctx.supabase.rpc("send_lead_reply", { p_id: item.id });
+    if (error) return { ok: false, error: error.code === "42501" ? "Replying to leads needs messaging and lead permissions." : error.message.charAt(0).toUpperCase() + error.message.slice(1) + "." };
+    return { ok: true, summary: (data as { summary: string }).summary };
+  },
+  copilot_task: async (ctx, item) => {
+    const p = taskPayloadSchema.safeParse(item.payload);
+    if (!p.success) return { ok: false, error: "The to-do changed shape; ask the copilot again." };
+    const { error } = await ctx.supabase.from("tasks").insert({ tenant_id: ctx.tenantId as string, title: p.data.title, body: p.data.notes, person_id: p.data.person_id, due_at: p.data.due_on ? `${p.data.due_on}T17:00:00Z` : null, source: "manual", related_type: "approval_item", related_id: item.id });
+    if (error) return { ok: false, error: error.code === "42501" ? "Adding tasks needs the people.write permission." : "Couldn't add the task." };
+    return { ok: true, summary: "Added to Tasks" };
+  },
   parent_narrative: async (ctx, item) => {
     const p = narrativePayloadSchema.safeParse(item.payload);
     if (!p.success) return { ok: false, error: "The update changed shape; open it again." };

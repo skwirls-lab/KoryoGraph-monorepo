@@ -21,13 +21,11 @@ export async function replyToThread(input: { threadId: string; body: string }): 
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Invalid message");
   const { data: thread } = await ctx.supabase.from("message_threads").select("id, household_id").eq("id", parsed.data.threadId).maybeSingle();
   if (!thread) return fail("Conversation not found");
-  const { error } = await ctx.supabase.from("thread_messages").insert({
-    tenant_id: ctx.tenantId as string, thread_id: thread.id, sender_user_id: ctx.userId, from_staff: true, body: parsed.data.body,
-  });
+  // If they wrote by text, the answer goes back as a text.
+  const { data: via, error } = await ctx.supabase.rpc("reply_in_thread", { p_thread_id: thread.id, p_body: parsed.data.body });
   if (error) return fail("Couldn't send the reply.");
-  await ctx.supabase.rpc("mark_thread_read", { p_thread_id: thread.id });
   const { data: guardians } = await ctx.supabase.from("household_members").select("person_id").eq("household_id", thread.household_id).eq("relationship", "guardian");
-  if (guardians?.length) {
+  if (via !== "sms" && guardians?.length) {
     await notify(ctx, {
       personIds: guardians.map((g) => g.person_id), templateKey: "thread_message", channels: ["email"],
       data: { preview: parsed.data.body.slice(0, 280) }, related: { type: "message_thread", id: thread.id },

@@ -121,3 +121,79 @@ export function describeGap(g: Gap, skillName: (id: string) => string = (id) => 
       return "Highest rank in this program";
   }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Belt readiness forecast: when will this student be ready, at the pace they actually train?
+// ---------------------------------------------------------------------------------------------
+
+export interface ForecastInput {
+  result: EligibilityResult;
+  /** Classes attended in the recent window, and how many days that window covers (new students have shorter ones). */
+  recentClasses: number;
+  observedDays: number;
+  /** YYYY-MM-DD in the school's timezone. */
+  today: string;
+  /** The next belt test open to this program, if one is scheduled. */
+  test?: { name: string; on: string } | null;
+}
+
+export interface Forecast {
+  state: "ready" | "on_track" | "stalled" | "top" | "inactive";
+  /** Classes a week, one decimal. */
+  pace: number;
+  /** When classes and time in rank will both be met at this pace; null when not training. Skills and approval are listed, never guessed. */
+  readyOn: string | null;
+  limitedBy: "classes" | "days" | null;
+  remaining: { classes: number; days: number; skills: number; approval: boolean };
+  /** Against the next test: on_track at the current pace, push = needs more classes a week, no = time in rank or too far. */
+  test: { name: string; on: string; verdict: "on_track" | "push" | "no"; perWeek: number } | null;
+}
+
+const DAY = 86_400_000;
+const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+const daysUntil = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+/** Nobody should be told to train more than this to make a test. */
+export const MAX_PUSH_PER_WEEK = 5;
+
+export function forecast(i: ForecastInput): Forecast {
+  const gap = <K extends Gap["kind"]>(k: K) => i.result.gaps.find((g): g is Extract<Gap, { kind: K }> => g.kind === k);
+  const pace = Math.round((i.recentClasses / Math.max(14, i.observedDays)) * 7 * 10) / 10;
+  const remaining = { classes: gap("classes")?.short ?? 0, days: gap("days")?.short ?? 0, skills: gap("skills")?.missing.length ?? 0, approval: Boolean(gap("approval")) };
+  const base = { pace, readyOn: null, limitedBy: null, remaining, test: null } as const;
+  if (gap("no_next_rank")) return { ...base, state: "top" };
+  if (gap("inactive")) return { ...base, state: "inactive" };
+  if (i.result.status === "eligible") return { ...base, state: "ready", readyOn: i.today };
+
+  const classDays = remaining.classes === 0 ? 0 : pace > 0 ? Math.ceil((remaining.classes / pace) * 7) : Infinity;
+  const wait = Math.max(classDays, remaining.days);
+  let test: Forecast["test"] = null;
+  if (i.test && i.test.on > i.today) {
+    const left = daysUntil(i.today, i.test.on);
+    const perWeek = remaining.classes === 0 ? 0 : Math.ceil(remaining.classes / Math.max(left / 7, 1 / 7));
+    const verdict = remaining.days > left || perWeek > MAX_PUSH_PER_WEEK ? "no" : classDays <= left ? "on_track" : "push";
+    test = { ...i.test, verdict, perWeek };
+  }
+  return {
+    pace, remaining, test, state: Number.isFinite(wait) ? "on_track" : "stalled", readyOn: Number.isFinite(wait) ? addDays(i.today, wait) : null,
+    limitedBy: wait === 0 ? null : classDays >= remaining.days ? "classes" : "days",
+  };
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The forecast in one to three plain sentences, for families and staff. `date` formats YYYY-MM-DD. */
+export function describeForecast(f: Forecast, name: string, rank: string, date: (d: string) => string): string {
+  const { classes, days, skills, approval } = f.remaining;
+  if (f.state === "top") return `${name} holds the highest rank in this program.`;
+  if (f.state === "inactive") return `${name} isn't training in this program right now.`;
+  if (f.state === "ready") return `${name} is ready to test for ${rank}.`;
+  if (f.state === "stalled") return `${name} needs ${count(classes, "more class", "more classes")} for ${rank} and hasn't trained lately.`;
+  const parts = [classes || days
+    ? `${classes ? `At ${count(f.pace, "class", "classes")} a week, ` : ""}${name} will have the ${classes ? "classes and time" : "time in rank"} for ${rank} around ${date(f.readyOn ?? "")}.`
+    : `${name} has the classes and time for ${rank}.`];
+  if (f.test?.verdict === "on_track") parts.push(`That's in time for the test on ${date(f.test.on)}.`);
+  if (f.test?.verdict === "push") parts.push(`To make the test on ${date(f.test.on)}, train ${f.test.perWeek} times a week.`);
+  const still = [skills ? `${count(skills, "skill", "skills")} to sign off` : "", approval ? "the instructor's OK" : ""].filter(Boolean);
+  if (still.length) parts.push(`Still needed: ${still.join(" and ")}.`);
+  return parts.join(" ");
+}

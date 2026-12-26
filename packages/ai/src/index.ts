@@ -7,3 +7,4 @@ export * from "./tasks";
 export { renderGrounded } from "./grounding";
 export * from "./drift";
 export * from "./sql-guard";
+export { EVAL_CASES, type EvalCase } from "./eval-cases";

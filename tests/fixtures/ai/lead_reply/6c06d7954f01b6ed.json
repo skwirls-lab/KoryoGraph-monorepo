@@ -1,0 +1,9 @@
+{
+  "note": "Hand-authored to the task schema (no OpenRouter key in the build environment). Numbers come from {{obs…}} placeholders filled with live tool results. Re-record with `npm run ai:record` when a key is available.",
+  "output": {
+    "reply": "Comfy clothes she can move in and bare feet are perfect, no uniform needed. Lots of our beginners start out shy. Would a weekday afternoon or Saturday suit you better for her free trial?",
+    "book": null,
+    "handoff": false,
+    "handoffReason": null
+  }
+}

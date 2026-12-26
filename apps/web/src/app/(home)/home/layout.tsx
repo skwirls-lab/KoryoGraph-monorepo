@@ -9,8 +9,9 @@ import { loadShellData } from "@/server/queries/shell";
 
 export default async function HomeLayout({ children }: { children: ReactNode }) {
   const ctx = await requireSurfacePage("home");
-  const [shell, { count: unread }] = await Promise.all([
+  const [shell, { count: messages }, { count: unread }] = await Promise.all([
     loadShellData(ctx),
+    ctx.supabase.from("message_threads").select("id", { count: "exact", head: true }).gt("unread_household", 0),
     ctx.supabase.from("communications").select("id", { count: "exact", head: true }).eq("channel", "inapp").eq("status", "sent").is("read_at", null),
   ]);
   const bell = (
@@ -20,7 +21,7 @@ export default async function HomeLayout({ children }: { children: ReactNode }) 
     </Link>
   );
   return (
-    <TabShell surface="home" title={ctx.tenantName ?? "Home"} nav={resolveNav(HOME_NAV, ctx.permissions, ctx.modules)} user={shell.user} logoUrl={shell.logoUrl} headerExtra={<><HomePwa />{bell}</>}>
+    <TabShell surface="home" title={ctx.tenantName ?? "Home"} nav={resolveNav(HOME_NAV, ctx.permissions, ctx.modules, { "/home/messages": messages ?? 0 })} user={shell.user} logoUrl={shell.logoUrl} headerExtra={<><HomePwa />{bell}</>}>
       {children}
     </TabShell>
   );

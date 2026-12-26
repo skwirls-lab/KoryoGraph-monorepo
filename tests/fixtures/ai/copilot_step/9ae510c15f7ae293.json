@@ -1,0 +1,11 @@
+{
+  "note": "Hand-authored to the task schema (no OpenRouter key in the build environment). Numbers come from {{obs…}} placeholders filled with live tool results. Re-record with `npm run ai:record` when a key is available.",
+  "output": {
+    "type": "tool",
+    "tool": "query_data",
+    "args": {
+      "sql": "with c as (select class_name, weekday, start_time, round(avg(checked_in), 1) as avg_students, count(*) as held from v_classes where on_date >= current_date - 56 and on_date < current_date and status <> 'cancelled' group by class_name, weekday, start_time having count(*) >= 4), r as (select *, row_number() over (order by avg_students, class_name) as n from c) select string_agg(concat('- ', class_name, ', ', weekday, ' ', start_time, ': ', avg_students, ' students on average'), '\n' order by n) as list from r where n <= 5",
+      "purpose": "average check-ins per weekly class, last 8 weeks"
+    }
+  }
+}

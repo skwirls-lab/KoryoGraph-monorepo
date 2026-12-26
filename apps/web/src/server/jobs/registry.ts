@@ -6,6 +6,7 @@ import { dataExport } from "./data-export";
 import { driftScore } from "./drift-score";
 import { dunning } from "./dunning";
 import { kbScheduleDigest } from "./kb-schedule-digest";
+import { leadReplies } from "./lead-replies";
 import { leadScoring } from "./lead-scoring";
 import { materializeSessions } from "./materialize-sessions";
 import { mediaRetention } from "./media-retention";
@@ -28,6 +29,7 @@ export const JOBS: Record<string, Job> = {
   drift_score: driftScore,
   dunning,
   kb_schedule_digest: kbScheduleDigest,
+  lead_replies: leadReplies,
   lead_scoring: leadScoring,
   materialize_sessions: materializeSessions,
   media_retention: mediaRetention,

@@ -5,6 +5,7 @@ import { Tag } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { RankBadge } from "@koryo/ui/components/app/rank-badge";
 import { DataTable } from "@koryo/ui/components/data-table/data-table";
 import { Badge } from "@koryo/ui/components/ui/badge";
 import { Button } from "@koryo/ui/components/ui/button";
@@ -12,6 +13,7 @@ import { Input } from "@koryo/ui/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@koryo/ui/components/ui/popover";
 import { ageOn } from "@/lib/people";
 import { addTag } from "@/server/actions/people";
+import { Avatar } from "./photo-control";
 import { StatusBadge } from "./status-badge";
 
 export interface PeopleTableRow {
@@ -25,6 +27,12 @@ export interface PeopleTableRow {
   email: string | null;
   tags: string[];
   flags: string[];
+  photoUrl: string | null;
+  rank: { name: string; color: string; stripes: number; stripesMax: number } | null;
+  program: string | null;
+  lastClass: string | null;
+  plan: string | null;
+  membershipStatus: string | null;
 }
 
 function BulkTag({ selected, canWrite }: { selected: string[]; canWrite: boolean }) {
@@ -70,12 +78,17 @@ export function PeopleTable({ rows, today, canWrite }: { rows: PeopleTableRow[];
       header: "Name",
       enableHiding: false,
       cell: ({ row }) => (
-        <Link href={`/desk/people/${row.original.id}`} className="font-medium text-fg">
+        <Link href={`/desk/people/${row.original.id}`} className="flex items-center gap-2 font-medium text-fg">
+          <Avatar name={row.original.name} photoUrl={row.original.photoUrl} className="size-8 text-xs" />
           {row.original.name}
         </Link>
       ),
     },
-    { id: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+    { id: "belt", header: "Belt", cell: ({ row }) => (row.original.rank ? <RankBadge name={row.original.rank.name} beltColor={row.original.rank.color} stripes={row.original.rank.stripes} stripesMax={row.original.rank.stripesMax} /> : <span className="text-fg-muted">—</span>) },
+    { id: "status", header: "Status", cell: ({ row }) => <span className="flex flex-wrap gap-1"><StatusBadge status={row.original.status} />{row.original.membershipStatus === "suspended" || row.original.membershipStatus === "past_due" ? <Badge variant="outline" className="border-danger/50 bg-transparent text-danger">{row.original.membershipStatus === "suspended" ? "Suspended" : "Payment due"}</Badge> : null}</span> },
+    { id: "last", header: "Last class", cell: ({ row }) => row.original.lastClass ?? <span className="text-fg-muted">—</span> },
+    { id: "program", header: "Program", cell: ({ row }) => row.original.program ?? <span className="text-fg-muted">—</span> },
+    { id: "plan", header: "Plan", cell: ({ row }) => row.original.plan ?? <span className="text-fg-muted">—</span> },
     {
       id: "household",
       header: "Household",
@@ -110,7 +123,7 @@ export function PeopleTable({ rows, today, canWrite }: { rows: PeopleTableRow[];
       getRowId={(r) => r.id}
       selectable={canWrite}
       caption="People"
-      hiddenColumns={["email"]}
+      hiddenColumns={["email", "program", "plan", "tags"]}
       toolbar={(selected) => <BulkTag selected={selected} canWrite={canWrite} />}
       empty="No people match these filters."
     />

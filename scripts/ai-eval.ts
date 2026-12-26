@@ -1,6 +1,6 @@
-// `npm run ai:eval` — runs every registered task's examples live through OpenRouter and checks the output
-// validates against the task schema. Without OPENROUTER_API_KEY it reports HANDOFF and changes nothing.
-import { createAi, liveTransport, TASKS, TIERS, type AiRunRecord, type Tier } from "@koryo/ai";
+// `npm run ai:eval` — runs every registered task's examples live through OpenRouter (the output must fit the task's
+// schema), then the cases with a right answer. Without OPENROUTER_API_KEY it reports HANDOFF and changes nothing.
+import { createAi, EVAL_CASES, liveTransport, TASKS, TIERS, type AiRunRecord, type Tier } from "@koryo/ai";
 import { loadEnv } from "./lib/env";
 
 loadEnv();
@@ -16,7 +16,7 @@ const ai = createAi({
   models, keyPresent: true,
   store: { budget: async () => null, price: async () => null, logRun: async (r) => { runs.push(r); return null; } },
 });
-const rows: { task: string; example: number; status: string; model: string; ms: number; costCents: string }[] = [];
+const rows: { task: string; example: number | string; status: string; model: string; ms: number; costCents: string }[] = [];
 for (const [id, task] of Object.entries(TASKS)) {
   for (const [i, example] of (task.examples ?? []).entries()) {
     const before = runs.length;
@@ -24,6 +24,17 @@ for (const [id, task] of Object.entries(TASKS)) {
     const r = runs[before];
     rows.push({ task: id, example: i, status: r?.status ?? "?", model: r?.model ?? "", ms: r?.latencyMs ?? 0, costCents: (r?.costCents ?? 0).toFixed(4) });
   }
+}
+// Situations with a right answer (packages/ai/src/eval-cases.ts).
+for (const c of EVAL_CASES) {
+  const before = runs.length;
+  let status = "ok";
+  try {
+    const r = await ai.runTask(c.task, c.input as never, { tenantId: "eval" });
+    status = c.problem(r.output) ?? "ok";
+  } catch (err) { status = err instanceof Error ? err.message.slice(0, 80) : "failed"; }
+  const r = runs[before];
+  rows.push({ task: c.task.id, example: c.name, status, model: r?.model ?? "", ms: r?.latencyMs ?? 0, costCents: (r?.costCents ?? 0).toFixed(4) });
 }
 console.table(rows);
 const failed = rows.filter((r) => r.status !== "ok");

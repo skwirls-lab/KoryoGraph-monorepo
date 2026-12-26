@@ -7,6 +7,7 @@ import { ApprovalQueue, type QueueItem } from "@/components/approvals/approval-q
 import { APPROVAL_KINDS, type ApprovalKind } from "@/lib/approvals";
 import { displayName } from "@/lib/people";
 import { requireSurfacePage } from "@/server/context";
+import { fetchAll } from "@/server/lib/fetch-all";
 
 export const metadata = { title: "Approvals" };
 
@@ -26,14 +27,14 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
   let pendingQ = ctx.supabase.from("approval_items").select("id, kind, title, preview, payload, created_at, person_id, people(first_name, last_name, preferred_name), ai_transport").eq("status", "pending");
   if (kind) pendingQ = pendingQ.eq("kind", kind);
   // Counts come from every pending item (not just the page shown), so a big batch of one kind can't hide the others.
-  const [{ data: pending }, { data: decided }, { data: allKinds }] = await Promise.all([
+  const [{ data: pending }, { data: decided }, allKinds] = await Promise.all([
     pendingQ.order("created_at").limit(200),
     ctx.supabase.from("approval_items").select("id, kind, title, status, feedback, decided_at, execution_result").neq("status", "pending").order("decided_at", { ascending: false }).limit(10),
-    ctx.supabase.from("approval_items").select("kind").eq("status", "pending").limit(10000),
+    fetchAll((a, b) => ctx.supabase.from("approval_items").select("kind").eq("status", "pending").order("id").range(a, b)),
   ]);
   const counts = new Map<string, number>();
-  for (const p of allKinds ?? []) counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1);
-  const total = allKinds?.length ?? 0;
+  for (const p of allKinds) counts.set(p.kind, (counts.get(p.kind) ?? 0) + 1);
+  const total = allKinds.length;
   const items: QueueItem[] = (pending ?? []).map((p) => ({
     id: p.id, kind: p.kind as ApprovalKind, title: p.title, preview: p.preview, payload: p.payload, createdAt: p.created_at,
     personId: p.person_id, personName: p.people ? displayName(p.people) : null, fixture: p.ai_transport === "fixture",

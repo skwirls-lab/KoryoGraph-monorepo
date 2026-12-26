@@ -1,0 +1,9 @@
+{
+  "note": "Hand-authored to the task schema (no OpenRouter key in the build environment). Numbers come from {{obs…}} placeholders filled with live tool results. Re-record with `npm run ai:record` when a key is available.",
+  "output": {
+    "reply": "You're booked in for the first class we offered. Come about 10 minutes early and ask for the front desk. See you both then!",
+    "book": "A",
+    "handoff": false,
+    "handoffReason": null
+  }
+}

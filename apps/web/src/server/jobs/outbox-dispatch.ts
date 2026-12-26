@@ -25,7 +25,7 @@ export const outboxDispatch: Job = async ({ db, now, tenantId, log }) => {
   const personIds = [...new Set(rows.map((r) => r.person_id).filter((x): x is string => Boolean(x)))];
   const [{ data: tenants }, { data: people }, { data: overrides }] = await Promise.all([
     db.from("tenants").select("id, name, timezone, settings").in("id", tenantIds),
-    personIds.length ? db.from("people").select("id, email_consent, phone_sms_consent").in("id", personIds) : Promise.resolve({ data: [] }),
+    personIds.length ? db.from("people").select("id, email_consent, phone_sms_consent, sms_consent_source").in("id", personIds) : Promise.resolve({ data: [] }),
     db.from("message_templates").select("tenant_id, key, channel, subject, body").in("tenant_id", tenantIds).eq("active", true),
   ]);
   const tenantById = new Map((tenants ?? []).map((t) => [t.id, t]));
@@ -62,9 +62,11 @@ export const outboxDispatch: Job = async ({ db, now, tenantId, log }) => {
     const person = row.person_id ? personById.get(row.person_id) : undefined;
     // Alerts to the school itself go to an address staff entered, not to a person with preferences.
     const internal = !row.person_id && Boolean(row.template_key?.startsWith("staff_"));
+    // Answering someone who texted first is fine without a form; a STOP always wins.
+    const answering = Boolean((row.data as { reply?: boolean } | null)?.reply) && !person?.sms_consent_source?.startsWith("text:");
     const settings = (tenant?.settings ?? {}) as { quiet_hours?: QuietHours };
     const decision = decide({
-      channel, address: row.to_address, consent: { email: person?.email_consent ?? internal, sms: person?.phone_sms_consent ?? false },
+      channel, address: row.to_address, consent: { email: person?.email_consent ?? internal, sms: person?.phone_sms_consent || answering },
       now, timeZone: tz, quietHours: settings.quiet_hours ?? DEFAULT_QUIET_HOURS,
     });
     const update: TablesUpdate<"communications"> = { subject: channel === "email" || channel === "inapp" ? subject : null, body_text: body, body_html: channel === "email" ? textToHtml(body) : null };

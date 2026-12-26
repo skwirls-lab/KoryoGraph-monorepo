@@ -5,6 +5,7 @@ import { todayIn } from "@/lib/people";
 import { AiError, billingRecovery } from "@koryo/ai";
 import { chargeInvoiceWithCard } from "../billing/charge";
 import { aiForJob } from "./ai";
+import { fetchAll } from "../lib/fetch-all";
 import type { Job, JobStats } from "./types";
 
 interface DunningState {
@@ -64,14 +65,14 @@ export const dunning: Job = async ({ db, now, tenantId, log }) => {
     const { count: approvedBefore } = aiMode === "auto" ? await db.from("approval_items").select("id", { count: "exact", head: true }).eq("tenant_id", t.id).eq("kind", "billing_recovery").eq("status", "approved") : { count: 0 };
     const steps = ((policy?.steps as unknown as DunningStep[] | undefined)?.length ? policy?.steps : DEFAULT_DUNNING) as DunningStep[];
 
-    const { data: invoices } = await db
+    const invoices = await fetchAll((a, b) => db
       .from("invoices")
       .select("id, number, household_id, person_id, membership_id, balance_cents, due_at, status, dunning_state, households(primary_payer_person_id)")
       .eq("tenant_id", t.id)
       .in("status", ["open", "partially_paid", "past_due"])
       .gt("balance_cents", 0)
-      .or(`dunning_state->>failed_on.not.is.null,status.eq.past_due`);
-    for (const inv of invoices ?? []) {
+      .or(`dunning_state->>failed_on.not.is.null,status.eq.past_due`).order("id").range(a, b));
+    for (const inv of invoices) {
       const state = (inv.dunning_state ?? {}) as DunningState;
       if ((state as { resolved_at?: string }).resolved_at) continue;
       const failedOn = state.failed_on ?? inv.due_at;

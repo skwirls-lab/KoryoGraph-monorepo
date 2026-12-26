@@ -36,7 +36,7 @@ export default async function UpgradePage({ searchParams }: { searchParams: Prom
             ))}
           </ul>
         )}
-        <p className="text-sm text-fg-muted">Plan changes are handled by the school owner in Settings → Subscription (built in M5).</p>
+        <p className="text-sm text-fg-muted">To change your plan, ask the school owner to contact KoryoGraph.</p>
       </section>
     </>
   );

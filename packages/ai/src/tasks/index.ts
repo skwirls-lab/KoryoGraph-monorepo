@@ -5,6 +5,7 @@ import { driftOutreach } from "./drift";
 import { billingRecovery, leadNextAction, parentNarrative } from "./growth";
 import { importMapping } from "./import";
 import { packingSlip } from "./intake";
+import { leadReply } from "./lead-reply";
 import { lessonBuilder } from "./lessons";
 import { nlReport } from "./nl-report";
 import { ping } from "./ping";
@@ -24,6 +25,7 @@ export const TASKS: Record<string, AiTask<never, unknown>> = {
   billing_recovery: billingRecovery as unknown as AiTask<never, unknown>,
   parent_narrative: parentNarrative as unknown as AiTask<never, unknown>,
   lead_next_action: leadNextAction as unknown as AiTask<never, unknown>,
+  lead_reply: leadReply as unknown as AiTask<never, unknown>,
   technique_feedback: techniqueFeedback as unknown as AiTask<never, unknown>,
   schedule_suggestion: scheduleSuggestion as unknown as AiTask<never, unknown>,
   import_mapping: importMapping as unknown as AiTask<never, unknown>,
@@ -36,5 +38,6 @@ export * from "./lessons";
 export * from "./intake";
 export * from "./nl-report";
 export * from "./growth";
+export * from "./lead-reply";
 export * from "./vision";
 export * from "./import";

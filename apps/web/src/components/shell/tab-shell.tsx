@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { MoreHorizontal } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@koryo/ui/components/ui/sheet";
 import { cn } from "@koryo/ui/lib/utils";
 import type { ResolvedNavItem } from "@/lib/nav";
 import { NavIcon } from "./nav-icon";
 import { UserMenu } from "./user-menu";
 
-/** Mobile-first shell with a bottom tab bar (Mat and Home). Tap targets ≥ 48px. */
+const TABS = 5;
+
+/** Mobile-first shell with a bottom tab bar (Mat and Home). Tap targets ≥ 48px; past five tabs, the rest go under More. */
 export function TabShell({
   surface, title, nav, user, headerExtra, logoUrl, children,
 }: {
@@ -22,6 +26,12 @@ export function TabShell({
 }) {
   const pathname = usePathname();
   const root = `/${surface}`;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const tabs = nav.length > TABS ? nav.slice(0, TABS - 1) : nav;
+  const rest = nav.slice(tabs.length);
+  const isActive = (href: string) => (href === root ? pathname === root : pathname === href || pathname.startsWith(`${href}/`));
+  const restBadge = rest.reduce((n, i) => n + (i.badge ?? 0), 0);
+  const tabClass = "flex min-h-14 w-full flex-col items-center justify-center gap-1 px-0.5 text-xs font-medium text-fg-secondary no-underline";
   return (
     <div className="flex min-h-dvh flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
       <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-default bg-background/90 px-4 backdrop-blur">
@@ -39,8 +49,8 @@ export function TabShell({
       </main>
       <nav aria-label={surface === "mat" ? "Mat" : "Home"} className="fixed inset-x-0 bottom-0 z-30 border-t border-default bg-surface pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-3xl">
-          {nav.map((item) => {
-            const active = item.href === root ? pathname === root : pathname.startsWith(item.href);
+          {tabs.map((item) => {
+            const active = isActive(item.href);
             return (
               <li key={item.href} className="min-w-0 flex-1">
                 <Link
@@ -48,7 +58,7 @@ export function TabShell({
                   aria-current={active ? "page" : undefined}
                   aria-disabled={item.locked || undefined}
                   className={cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-1 px-0.5 text-[10px] font-medium text-fg-secondary no-underline sm:text-xs",
+                    tabClass,
                     active && "text-brand-text",
                     item.locked && "opacity-50",
                   )}
@@ -59,6 +69,30 @@ export function TabShell({
               </li>
             );
           })}
+          {rest.length ? (
+            <li className="min-w-0 flex-1">
+              <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+                <SheetTrigger className={cn(tabClass, "relative", rest.some((i) => isActive(i.href)) && "text-brand-text")} aria-label={restBadge ? `More, ${restBadge} new` : "More"}>
+                  <MoreHorizontal aria-hidden className="size-5" /><span>More</span>
+                  {restBadge ? <span aria-hidden className="absolute right-1/4 top-1.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground">{restBadge}</span> : null}
+                </SheetTrigger>
+                <SheetContent side="bottom" className="pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                  <SheetHeader><SheetTitle>More</SheetTitle><SheetDescription className="sr-only">Other pages</SheetDescription></SheetHeader>
+                  <ul className="grid grid-cols-2 gap-2 px-4">
+                    {rest.map((item) => (
+                      <li key={item.href}>
+                        <Link href={item.locked ? root : item.href} aria-disabled={item.locked || undefined} aria-current={isActive(item.href) ? "page" : undefined} onClick={() => setMoreOpen(false)}
+                          className={cn("flex min-h-14 items-center gap-3 rounded-xl border border-default bg-surface px-4 font-medium text-fg no-underline", item.locked && "opacity-50")}>
+                          <NavIcon icon={item.icon} className="size-5" /><span className="flex-1">{item.label}</span>
+                          {item.badge ? <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">{item.badge}</span> : null}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </SheetContent>
+              </Sheet>
+            </li>
+          ) : null}
         </ul>
       </nav>
     </div>

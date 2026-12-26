@@ -48,7 +48,7 @@ test.describe("@m1 mat attendance", () => {
       await roster.getByRole("button", { name: new RegExp(`^${name}, not checked in`) }).click();
       await expect(roster.getByRole("button", { name: `${name}, present` })).toHaveAttribute("aria-pressed", "true");
     }
-    await expect(page.getByText("3 of 3 checked in")).toBeVisible();
+    await expect(page.getByText("3 checked in of 3")).toBeVisible();
     await page.waitForTimeout(500);
     await page.reload();
     for (const name of ["Maya Cooper", "Leo Cooper", "Riley Adams"]) {

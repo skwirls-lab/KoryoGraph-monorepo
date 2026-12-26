@@ -5,7 +5,11 @@ import { displayName, todayIn } from "@/lib/people";
 import { aiFor } from "../ai";
 import type { Ctx } from "../context";
 import { searchKb } from "../kb";
+import { fetchAll } from "../lib/fetch-all";
+import { runReportSql } from "../nl-reports";
 import { attendanceReport } from "../queries/reports";
+
+const QUERY_ROWS = 40;
 
 /** Tool results are plain JSON the model reads (and answers quote via placeholders). */
 export type ToolResult = Record<string, unknown>;
@@ -17,15 +21,15 @@ const need = (ctx: Ctx, perm: string) => {
 /** Families with an overdue balance whose students haven't checked in for `days` (all computed from the data). */
 async function pastDueFamilies(ctx: Ctx, absentDays: number | null): Promise<{ household_id: string; household: string; cents: number; person_id: string | null; last_class: string | null }[]> {
   const db = ctx.supabase;
-  const { data } = await db.from("v_ar_aging").select("household_id, household_name, balance_cents").gt("days_overdue", 0).limit(5000);
+  const data = await fetchAll((a, b) => db.from("v_ar_aging").select("household_id, household_name, balance_cents").gt("days_overdue", 0).order("invoice_id").range(a, b));
   const byHh = new Map<string, { name: string; cents: number }>();
-  for (const r of data ?? []) if (r.household_id) byHh.set(r.household_id, { name: r.household_name ?? "", cents: (byHh.get(r.household_id)?.cents ?? 0) + (r.balance_cents ?? 0) });
+  for (const r of data) if (r.household_id) byHh.set(r.household_id, { name: r.household_name ?? "", cents: (byHh.get(r.household_id)?.cents ?? 0) + (r.balance_cents ?? 0) });
   if (!byHh.size) return [];
   const { data: members } = await db.from("household_members").select("household_id, person_id").in("household_id", [...byHh.keys()]).eq("relationship", "student");
   const students = (members ?? []).map((m) => m.person_id);
-  const { data: att } = students.length ? await db.from("attendance").select("person_id, checked_in_at").in("person_id", students).gte("checked_in_at", new Date(Date.now() - 400 * 86_400_000).toISOString()).order("checked_in_at", { ascending: false }).limit(20000) : { data: [] };
   const last = new Map<string, string>();
-  for (const a of att ?? []) if (!last.has(a.person_id)) last.set(a.person_id, a.checked_in_at);
+  const { data: seen } = students.length ? await db.from("v_student_summary").select("person_id, last_attended_at").in("person_id", students) : { data: [] };
+  for (const s of seen ?? []) if (s.person_id && s.last_attended_at) last.set(s.person_id, s.last_attended_at);
   const cutoff = absentDays ? Date.now() - absentDays * 86_400_000 : null;
   const out: { household_id: string; household: string; cents: number; person_id: string | null; last_class: string | null }[] = [];
   for (const [hid, v] of byHh) {
@@ -89,8 +93,7 @@ export async function executeTool(ctx: Ctx, call: CopilotToolCall): Promise<Tool
       switch (call.args.key) {
         case "past_due": {
           need(ctx, "billing.read");
-          const { data } = await db.from("v_ar_aging").select("invoice_id, household_id, household_name, balance_cents, days_overdue, dunning_stage").gt("days_overdue", 0).limit(5000);
-          const rows = data ?? [];
+          const rows = await fetchAll((a, b) => db.from("v_ar_aging").select("invoice_id, household_id, household_name, balance_cents, days_overdue, dunning_stage").gt("days_overdue", 0).order("invoice_id").range(a, b));
           const byHh = new Map<string, { name: string; cents: number }>();
           for (const r of rows) byHh.set(r.household_id ?? "", { name: r.household_name ?? "", cents: (byHh.get(r.household_id ?? "")?.cents ?? 0) + (r.balance_cents ?? 0) });
           const { data: inv } = rows.length ? await db.from("invoices").select("person_id").in("id", rows.map((r) => r.invoice_id ?? "")) : { data: [] };
@@ -122,18 +125,25 @@ export async function executeTool(ctx: Ctx, call: CopilotToolCall): Promise<Tool
         }
         case "mrr": {
           need(ctx, "billing.read");
-          const { data } = await db.from("v_membership_mrr").select("mrr_cents").limit(10000);
-          const cents = (data ?? []).reduce((a, r) => a + (r.mrr_cents ?? 0), 0);
-          return { report: "mrr", mrr: money(cents), members: data?.length ?? 0 };
+          const data = await fetchAll((a, b) => db.from("v_membership_mrr").select("mrr_cents").is("ended_on", null).is("paused_on", null).order("membership_id").range(a, b));
+          const cents = data.reduce((a, r) => a + (r.mrr_cents ?? 0), 0);
+          return { report: "mrr", mrr: money(cents), members: data.length };
         }
         case "trials": {
-          const { data } = await db.from("leads").select("pipeline_stages(key, name)").limit(1000);
+          const data = await fetchAll((a, b) => db.from("leads").select("pipeline_stages(key, name)").order("id").range(a, b));
           const by = new Map<string, number>();
-          for (const l of data ?? []) by.set(l.pipeline_stages?.name ?? "?", (by.get(l.pipeline_stages?.name ?? "?") ?? 0) + 1);
-          return { report: "trials", leads: data?.length ?? 0, by_stage: Object.fromEntries(by) };
+          for (const l of data) by.set(l.pipeline_stages?.name ?? "?", (by.get(l.pipeline_stages?.name ?? "?") ?? 0) + 1);
+          return { report: "trials", leads: data.length, by_stage: Object.fromEntries(by) };
         }
       }
       break;
+    }
+    case "query_data": {
+      need(ctx, "reports.read");
+      const r = await runReportSql(ctx, call.args.sql);
+      if (!r.ok) throw new Error(r.error);
+      // The count is the real one; only the first rows go to the model.
+      return { count: r.rows.length, rows: r.rows.slice(0, QUERY_ROWS), ...(r.rows.length > QUERY_ROWS ? { note: `First ${QUERY_ROWS} of ${r.rows.length} rows. Aggregate or narrow the query for the rest.` } : {}) };
     }
     case "kb_search": {
       const r = await searchKb(db, aiFor(ctx), call.args.query, { tenantId: ctx.tenantId as string, userId: ctx.userId }, 4);
@@ -152,8 +162,26 @@ export async function executeTool(ctx: Ctx, call: CopilotToolCall): Promise<Tool
     }
     case "propose_messages": {
       need(ctx, "ai.use");
+      const { person_ids: ids, report } = call.args;
+      if (ids) {
+        need(ctx, "people.read");
+        // One draft per family, however many of their children are on the list.
+        const { data: people } = await db.from("people").select("id, first_name, last_name, preferred_name, household_members(household_id, households(name))").in("id", ids).is("archived_at", null);
+        const seen = new Set<string>();
+        const items = (people ?? []).flatMap((p) => {
+          const hh = p.household_members[0];
+          const key = hh?.household_id ?? p.id;
+          if (seen.has(key)) return [];
+          seen.add(key);
+          return [{ tenant_id: ctx.tenantId as string, kind: "copilot_write", title: `Message ${hh?.households?.name ? `the ${hh.households.name}` : displayName(p)}`, preview: call.args.reason, person_id: p.id, requested_by: ctx.userId,
+            payload: { person_id: p.id, messages: [{ channel: call.args.channel, ...(call.args.subject ? { subject: call.args.subject } : {}), body: call.args.body }] } }];
+        });
+        const { data: made, error } = items.length ? await db.from("approval_items").insert(items).select("id") : { data: [], error: null };
+        if (error) return { created: 0, families: items.length, error: "couldn't create the drafts" };
+        return { created: made?.length ?? 0, families: items.length, note: "Drafts waiting in Approvals; nothing was sent." };
+      }
       need(ctx, "billing.read");
-      const fams = (await pastDueFamilies(ctx, call.args.report === "past_due_absent" ? 21 : null)).filter((f) => f.person_id).slice(0, 25);
+      const fams = (await pastDueFamilies(ctx, report === "past_due_absent" ? 21 : null)).filter((f) => f.person_id).slice(0, 25);
       let created = 0;
       for (const f of fams) {
         const { error } = await db.from("approval_items").insert({
@@ -164,6 +192,15 @@ export async function executeTool(ctx: Ctx, call: CopilotToolCall): Promise<Tool
         if (!error) created++;
       }
       return { created, families: fams.length, note: "Drafts waiting in Approvals; nothing was sent." };
+    }
+    case "propose_task": {
+      need(ctx, "ai.use");
+      const { data, error } = await db.from("approval_items").insert({
+        tenant_id: ctx.tenantId as string, kind: "copilot_task", title: call.args.title, ...(call.args.notes ? { preview: call.args.notes } : {}), person_id: call.args.person_id ?? null, requested_by: ctx.userId,
+        payload: { title: call.args.title, notes: call.args.notes ?? null, person_id: call.args.person_id ?? null, due_on: call.args.due_on ?? null },
+      }).select("id").single();
+      if (error || !data) return { created: false, error: "couldn't create the to-do" };
+      return { created: true, approval_id: data.id, note: "Waiting in Approvals; it becomes a task when someone approves it." };
     }
   }
   return {};

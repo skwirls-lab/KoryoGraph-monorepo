@@ -5,15 +5,21 @@ import type { Ctx } from "@/server/context";
 
 interface Reason { factor: string; points: number; detail: string }
 
+const monthsAgo = (n: number) => new Date(Date.now() - n * 30 * 86_400_000).toISOString();
+
 /** Students at risk (latest Drift Detector scores), highest first, with the reasons and any drafted outreach. */
 export async function RiskList({ ctx, level }: { ctx: Ctx; level: "high" | "medium" }) {
   if (!ctx.modules.has("intelligence")) return null;
   const { data } = await ctx.supabase.from("v_risk_latest").select("person_id, person_name, score, level, reasons, explanation, computed_on, approval_item_id")
     .in("level", level === "high" ? ["high"] : ["high", "medium"]).order("score", { ascending: false }).limit(50);
+  const since = monthsAgo(6);
+  const { data: outcomes } = await ctx.supabase.from("v_outreach_outcomes").select("outcome").gt("reached_at", since).limit(1000);
+  const settled = (outcomes ?? []).filter((o) => o.outcome !== "waiting");
+  const back = settled.filter((o) => o.outcome === "returned").length;
   return (
     <section aria-labelledby="risk-h" className="mb-6 rounded-xl border border-default bg-surface p-4">
       <h2 id="risk-h" className="mb-1 text-base font-semibold">At risk ({data?.length ?? 0})</h2>
-      <p className="mb-3 text-xs text-fg-muted">Scored nightly from attendance, absences, balances and notes{data?.[0]?.computed_on ? ` · last run ${data[0].computed_on}` : ""}. Outreach drafts wait in Approvals.</p>
+      <p className="mb-3 text-xs text-fg-muted">Scored nightly from attendance, absences, balances and notes{data?.[0]?.computed_on ? ` · last run ${data[0].computed_on}` : ""}. Outreach drafts wait in Approvals.{settled.length ? ` In the last six months, ${back} of ${settled.length} students we wrote to trained again within three weeks.` : ""}</p>
       {!data?.length ? <p className="text-sm text-fg-muted">No one is flagged right now.</p> : (
         <ol className="divide-y divide-default text-sm" aria-label="Students at risk">
           {data.map((r, i) => (

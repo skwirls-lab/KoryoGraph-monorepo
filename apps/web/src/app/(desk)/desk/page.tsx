@@ -1,15 +1,20 @@
 import Link from "next/link";
-import { FailedPayments } from "@/components/billing/failed-payments";
+import { NeedsYou, TodayClasses, type TodayClass } from "@/components/dashboard/today";
 import { UpcomingEvents } from "@/components/events/upcoming";
 import { ScheduleSuggestions } from "@/components/schedule/suggestions";
 import { StaffCompliance } from "@/components/staff/compliance";
 import { OpenTasks } from "@/components/tasks/open-tasks";
+import { formatDate } from "@koryo/ui/components/app/date-text";
+import { formatMoney } from "@koryo/ui/components/app/money-text";
 import { PageHeader } from "@koryo/ui/components/app/page-header";
 import { StatCard } from "@koryo/ui/components/app/stat-card";
+import { todayList, type DeskToday } from "@/lib/today-list";
 import { requireSurfacePage } from "@/server/context";
 import { locationScope } from "@/server/queries/locations";
+import { todaySessions } from "@/server/queries/mat";
+import { staffOptions } from "@/server/queries/schedule";
 
-export const metadata = { title: "Dashboard" };
+export const metadata = { title: "Today" };
 
 /** This week so far vs the same point last week (never a partial week against a full one). */
 function delta(now: number, before: number, fullLastWeek: number): { text: string; tone: "positive" | "negative" | "neutral" } {
@@ -20,39 +25,38 @@ function delta(now: number, before: number, fullLastWeek: number): { text: strin
 
 export default async function DeskDashboard() {
   const ctx = await requireSurfacePage("desk");
-  const { data: d } = await ctx.supabase.from("v_owner_dashboard").select("*").eq("tenant_id", ctx.tenantId).maybeSingle();
-  const atRisk = ctx.modules.has("intelligence") && ctx.permissions.has("people.read")
-    ? (await ctx.supabase.from("v_risk_latest").select("person_id", { count: "exact", head: true }).eq("level", "high")).count ?? 0
-    : null;
-  const scope = await locationScope(ctx);
   const canBilling = ctx.modules.has("billing") && ctx.permissions.has("billing.read");
-  const month = new Intl.DateTimeFormat("en-CA", { timeZone: ctx.tz }).format(new Date()).slice(0, 7) + "-01";
-  const [{ data: mrr }, { data: ar }, { data: nextTest }, { data: stock }] = await Promise.all([
+  const now = new Date();
+  const month = new Intl.DateTimeFormat("en-CA", { timeZone: ctx.tz }).format(now).slice(0, 7) + "-01";
+  const [{ data: d }, { data: todayRaw }, sessions, staff, scope, { data: mrr }] = await Promise.all([
+    ctx.supabase.from("v_owner_dashboard").select("*").eq("tenant_id", ctx.tenantId).maybeSingle(),
+    ctx.supabase.rpc("desk_today"),
+    todaySessions(ctx),
+    staffOptions(ctx),
+    locationScope(ctx),
     canBilling ? ctx.supabase.from("v_mrr_monthly").select("mrr_cents").eq("month", month).maybeSingle() : Promise.resolve({ data: null }),
-    canBilling ? ctx.supabase.from("v_ar_aging").select("balance_cents").gt("days_overdue", 0).limit(5000) : Promise.resolve({ data: null }),
-    ctx.permissions.has("testing.manage") ? ctx.supabase.from("testing_events").select("id, name, starts_at").gt("starts_at", new Date().toISOString()).neq("status", "cancelled").order("starts_at").limit(1).maybeSingle() : Promise.resolve({ data: null }),
-    ctx.modules.has("retail") && ctx.permissions.has("inventory.manage") ? ctx.supabase.from("inventory_levels").select("on_hand, reorder_point").not("reorder_point", "is", null).limit(5000) : Promise.resolve({ data: null }),
   ]);
-  const pastDue = (ar ?? []).reduce((n, r) => n + (r.balance_cents ?? 0), 0);
-  const lowStock = stock ? stock.filter((l) => l.reorder_point !== null && l.on_hand <= l.reorder_point).length : null;
-  const money = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
+  const today = (todayRaw ?? {}) as DeskToday;
+  const money = (c: number) => formatMoney(Math.round(c / 100) * 100, ctx.currency).replace(/\.00$/, "");
+  const who = new Map(staff.map((x) => [x.id, x.name]));
+  const classes: TodayClass[] = sessions.map((x) => ({
+    id: x.id, name: x.name, time: formatDate(x.starts_at, ctx.tz, "time"), instructors: x.instructor_ids.map((id) => who.get(id)).filter(Boolean).join(", "),
+    booked: x.stats?.booked ?? 0, capacity: x.capacity, present: x.stats?.attended ?? 0, tag: x.tag, cancelled: x.status === "cancelled",
+  }));
   const { data: rollup } = scope.multi ? await ctx.supabase.rpc("location_rollup") : { data: null };
   const att = delta(d?.attendance_this_week ?? 0, d?.attendance_last_week_to_date ?? 0, d?.attendance_last_week ?? 0);
   return (
     <>
-      <PageHeader title="Dashboard" description={ctx.tenantName ?? undefined} actions={<Link href="/desk/reports" className="text-sm">All reports</Link>} />
-      <section aria-label="Key numbers" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Active students" value={d?.active_students ?? 0} href="/desk/people?status=active&type=student" />
-        <StatCard label="Trials" value={d?.trials ?? 0} hint={`${d?.leads ?? 0} leads`} href="/desk/people?status=trial" />
+      <PageHeader title="Today" description={now.toLocaleDateString("en-US", { timeZone: ctx.tz, weekday: "long", month: "long", day: "numeric" })} actions={<Link href="/desk/reports" className="text-sm">All reports</Link>} />
+      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+        <NeedsYou items={todayList(today, now, money)} />
+        <TodayClasses classes={classes} />
+      </div>
+      <section aria-label="Key numbers" className="mt-4 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatCard label="Active students" value={d?.active_students ?? 0} hint={`${d?.trials ?? 0} on trial`} href="/desk/people?status=active&type=student" />
         <StatCard label="Attendance this week" value={d?.attendance_this_week ?? 0} delta={att.text} tone={att.tone} href="/desk/reports/attendance" />
-        {atRisk !== null ? <StatCard label="At risk" value={atRisk} tone={atRisk > 0 ? "warning" : "neutral"} delta={atRisk > 0 ? "Drift Detector · nightly" : undefined} href="/desk/people?risk=high" /> : null}
-        <StatCard label="Classes today" value={d?.classes_today ?? 0} href="/desk/schedule" />
-        {canBilling ? <StatCard label="MRR" value={money(mrr?.mrr_cents ?? 0)} hint="Recurring memberships, this month" href="/desk/reports/mrr" /> : null}
-        {canBilling ? <StatCard label="Past due" value={money(pastDue)} tone={pastDue > 0 ? "warning" : "neutral"} delta={ar?.length ? `${ar.length} invoice${ar.length === 1 ? "" : "s"}` : undefined} href="/desk/reports/ar-aging" /> : null}
-        {ctx.permissions.has("testing.manage") ? <StatCard label="Next test" value={nextTest ? new Date(nextTest.starts_at).toLocaleDateString("en-US", { timeZone: ctx.tz, month: "short", day: "numeric" }) : "None"} hint={nextTest?.name} href={nextTest ? `/desk/testing/${nextTest.id}` : "/desk/testing"} /> : null}
-        {lowStock !== null ? <StatCard label="Low stock" value={lowStock} tone={lowStock > 0 ? "warning" : "neutral"} delta={lowStock > 0 ? "At or below reorder point" : undefined} href="/desk/retail" /> : null}
-        <StatCard label="Unsigned documents" value={d?.unsigned_documents ?? 0} tone={(d?.unsigned_documents ?? 0) > 0 ? "warning" : "neutral"} delta={(d?.unsigned_documents ?? 0) > 0 ? "Needs attention" : undefined} href="/desk/compliance" />
-        <StatCard label="Unread conversations" value={d?.unread_threads ?? 0} href="/desk/inbox" />
+        {canBilling ? <StatCard label="Monthly recurring" value={money(mrr?.mrr_cents ?? 0)} href="/desk/reports/mrr" /> : null}
+        {canBilling ? <StatCard label="Past due" value={money(today.past_due?.cents ?? 0)} hint={today.past_due?.families ? `${today.past_due.families} famil${today.past_due.families === 1 ? "y" : "ies"}` : "All paid up"} href="/desk/reports/ar-aging" /> : null}
       </section>
       {rollup && rollup.length > 1 ? (
         <section aria-labelledby="by-loc-h" className="mt-6 rounded-xl border border-default bg-surface p-4 sm:p-5">
@@ -68,11 +72,6 @@ export default async function DeskDashboard() {
         </section>
       ) : null}
       <section className="mt-6 grid gap-4 md:grid-cols-2" aria-label="More">
-        {ctx.modules.has("billing") && ctx.permissions.has("billing.read") ? (
-          <FailedPayments ctx={ctx} limit={5} />
-        ) : (
-          <div className="rounded-xl border border-dashed border-default p-4 text-sm text-fg-secondary">Revenue and past-due balances appear here with the Billing module.</div>
-        )}
         <OpenTasks ctx={ctx} />
         <UpcomingEvents ctx={ctx} />
         <StaffCompliance ctx={ctx} limit={5} />

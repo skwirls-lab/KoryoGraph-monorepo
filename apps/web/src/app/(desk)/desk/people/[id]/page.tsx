@@ -1,7 +1,7 @@
 import { AlertTriangle, HeartPulse, Home, Mail, Phone } from "lucide-react";
 import Link from "next/link";
 import { forbidden, notFound } from "next/navigation";
-import { DateText } from "@koryo/ui/components/app/date-text";
+import { DateText, formatDate } from "@koryo/ui/components/app/date-text";
 import { EmptyState } from "@koryo/ui/components/app/empty-state";
 import { PageHeader } from "@koryo/ui/components/app/page-header";
 import { PersonBilling } from "@/components/billing/person-billing";
@@ -10,11 +10,13 @@ import { PersonDocuments } from "@/components/documents/person-documents";
 import { PersonAttendance, PersonMessages } from "@/components/people/person-activity";
 import { PersonEditSheet } from "@/components/people/person-edit-sheet";
 import { ConsentToggles, MedicalNotes, NoteForm, StatusControl, TagList } from "@/components/people/person-controls";
-import { StatusBadge } from "@/components/people/status-badge";
+import { PhotoControl } from "@/components/people/photo-control";
+import { ProfileFacts } from "@/components/people/profile-facts";
 import { ProgressPanel } from "@/components/progress/progress-panel";
 import { ageOn, displayName, isMinor, todayIn, type ConsentKind } from "@/lib/people";
 import { requireSurfacePage } from "@/server/context";
 import { getPerson } from "@/server/queries/people";
+import { photoUrls } from "@/server/queries/photos";
 import { getPersonProgress, programsForEnrollment } from "@/server/queries/progress";
 import { RiskInsight } from "@/components/risk/risk-list";
 
@@ -34,7 +36,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   if (!ctx.permissions.has("people.read")) forbidden();
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
-  const [data, progress, programs] = await Promise.all([getPerson(ctx, id), getPersonProgress(ctx, id), programsForEnrollment(ctx)]);
+  const [data, progress, programs, { data: summary }] = await Promise.all([getPerson(ctx, id), getPersonProgress(ctx, id), programsForEnrollment(ctx), ctx.supabase.from("v_student_summary").select("*").eq("person_id", id).maybeSingle()]);
   if (!data) notFound();
   const { person: p, households, consents, notes, medical, audit } = data;
   const today = todayIn(ctx.tz);
@@ -42,15 +44,25 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const minor = isMinor(p.dob, today);
   const consentMap = Object.fromEntries(consents.map((c) => [c.kind, c.granted])) as Partial<Record<ConsentKind, boolean>>;
 
+  const householdIds = households.map((h) => h.id);
+  const { data: balances } = ctx.permissions.has("billing.read") && ctx.modules.has("billing") && householdIds.length
+    ? await ctx.supabase.from("v_household_balance").select("past_due_cents").in("household_id", householdIds) : { data: null };
+  const photo = (await photoUrls(ctx, [p.photo_path])).get(p.photo_path ?? "") ?? null;
+  const parents = households.flatMap((h) => h.household_members).filter((m) => m.relationship === "guardian" && m.person_id !== p.id && m.people);
+
   const overview = (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="space-y-4 lg:col-span-2">
         <Section title="Contact">
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <div className="flex items-center gap-2"><Mail aria-hidden className="size-4 text-fg-muted" /><dt className="sr-only">Email</dt><dd>{p.email ?? <span className="text-fg-muted">No email</span>}</dd></div>
-            <div className="flex items-center gap-2"><Phone aria-hidden className="size-4 text-fg-muted" /><dt className="sr-only">Phone</dt><dd>{p.phone ?? <span className="text-fg-muted">No phone</span>}</dd></div>
-            <div><dt className="text-fg-muted">Date of birth</dt><dd>{p.dob ? <>{p.dob} ({ageOn(p.dob, today)})</> : "—"}</dd></div>
-            <div><dt className="text-fg-muted">Messaging</dt><dd>{[p.email_consent && "email", p.phone_sms_consent && "SMS"].filter(Boolean).join(", ") || "No consent"}</dd></div>
+            {parents.map((m) => m.people ? (
+              <div key={m.person_id} className="sm:col-span-2"><dt className="text-fg-muted">Parent or guardian</dt><dd className="flex flex-wrap gap-x-4"><Link href={`/desk/people/${m.person_id}`}>{displayName(m.people)}</Link>{m.people.phone ? <a href={`tel:${m.people.phone}`}>{m.people.phone}</a> : null}{m.people.email ? <a href={`mailto:${m.people.email}`}>{m.people.email}</a> : null}</dd></div>
+            ) : null)}
+            {/* A child is reached through a parent; their own details only show if someone entered them. */}
+            {p.email || !(minor && parents.length) ? <div className="flex items-center gap-2"><Mail aria-hidden className="size-4 text-fg-muted" /><dt className="sr-only">Email</dt><dd>{p.email ?? <span className="text-fg-muted">No email</span>}</dd></div> : null}
+            {p.phone || !(minor && parents.length) ? <div className="flex items-center gap-2"><Phone aria-hidden className="size-4 text-fg-muted" /><dt className="sr-only">Phone</dt><dd>{p.phone ?? <span className="text-fg-muted">No phone</span>}</dd></div> : null}
+            <div><dt className="text-fg-muted">Date of birth</dt><dd>{p.dob ? <>{formatDate(`${p.dob}T12:00:00Z`, "UTC", "date")} ({ageOn(p.dob, today)})</> : "—"}</dd></div>
+            {!(minor && parents.length) ? <div><dt className="text-fg-muted">OK to contact by</dt><dd>{[p.email_consent && "email", p.phone_sms_consent && "SMS"].filter(Boolean).join(", ") || "No consent"}</dd></div> : null}
             <div><dt className="text-fg-muted">Uniform / belt size</dt><dd>{p.uniform_size ?? "—"} / {p.belt_size ?? "—"}</dd></div>
             <div><dt className="text-fg-muted">Status since</dt><dd><DateText value={p.status_changed_at} timeZone={ctx.tz} />{p.status_reason ? ` — ${p.status_reason}` : ""}</dd></div>
           </dl>
@@ -76,9 +88,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         ) : null}
         <Section title="Tags">
           <TagList personId={p.id} tags={p.tags} canWrite={canWrite} />
-        </Section>
-        <Section title="Insights">
-          <p className="text-sm text-fg-secondary">AI insights (churn risk, progress summaries) arrive with the Intelligence module in M4.</p>
         </Section>
       </div>
     </div>
@@ -145,7 +154,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       <PageHeader
         eyebrow={<Link href="/desk/people">People</Link>}
         title={displayName(p)}
-        description={<span className="inline-flex items-center gap-2"><StatusBadge status={p.status} /> {p.type_flags.join(" · ")}</span>}
+        description={<ProfileFacts summary={summary} status={p.status} kinds={p.type_flags} pastDueCents={balances ? balances.reduce((n, b) => n + (b.past_due_cents ?? 0), 0) : null} currency={ctx.currency} tz={ctx.tz} />}
+        media={<PhotoControl personId={p.id} name={displayName(p)} photoUrl={photo} canEdit={canWrite} />}
         actions={canWrite ? (
           <PersonEditSheet
             initial={{
@@ -164,7 +174,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           { value: "household", label: "Household", content: householdTab },
           { value: "attendance", label: "Attendance", content: <PersonAttendance ctx={ctx} personId={p.id} /> },
           { value: "progress", label: "Progress", content: (
-            <ProgressPanel personId={p.id} progress={progress} timeZone={ctx.tz} programs={programs}
+            <ProgressPanel personId={p.id} name={p.preferred_name || p.first_name} progress={progress} timeZone={ctx.tz} programs={programs}
               canPromote={ctx.permissions.has("ranks.promote")} canEnroll={canWrite} />
           ) },
           { value: "billing", label: "Billing", content: <PersonBilling ctx={ctx} personId={p.id} /> },

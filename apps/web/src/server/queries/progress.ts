@@ -1,5 +1,6 @@
 import "server-only";
-import { evaluate, type EligibilityResult } from "@koryo/eligibility";
+import { evaluate, forecast, type EligibilityResult, type Forecast } from "@koryo/eligibility";
+import { todayIn } from "@/lib/people";
 import type { Ctx } from "../context";
 import { fetchAll } from "../lib/fetch-all";
 
@@ -20,6 +21,7 @@ export interface EnrollmentProgress {
   requiresApproval: boolean;
   approved: boolean;
   eligibility: EligibilityResult;
+  forecast: Forecast;
   ladder: { id: string; name: string; color: string; position: number }[];
   history: { at: string; kind: "promotion" | "stripe" | "signoff" | "approval"; text: string }[];
 }
@@ -43,7 +45,7 @@ export async function getProgress(ctx: Ctx, f: { personIds?: string[]; enrollmen
   const nextRankIds = rows.map((r) => r.next_rank_id).filter((x): x is string => Boolean(x));
 
   // Per-enrollment tables can exceed PostgREST's 1,000-row page for a big roster: read them all.
-  const [programs, ranks, rankSkills, signoffs, promotions, stripes, approvals] = await Promise.all([
+  const [programs, ranks, rankSkills, signoffs, promotions, stripes, approvals, paces] = await Promise.all([
     ctx.supabase.from("programs").select("id, name").in("id", programIds),
     ctx.supabase.from("ranks").select("id, name, belt_color, position, program_id").in("program_id", programIds).order("position"),
     nextRankIds.length
@@ -53,7 +55,10 @@ export async function getProgress(ctx: Ctx, f: { personIds?: string[]; enrollmen
     fetchAll((a, b) => ctx.supabase.from("promotions").select("enrollment_id, promoted_at, reason, to_rank:ranks!promotions_tenant_id_to_rank_id_fkey(name), from_rank:ranks!promotions_tenant_id_from_rank_id_fkey(name)").in("enrollment_id", enrollmentIds).order("id").range(a, b)).then((data) => ({ data })),
     fetchAll((a, b) => ctx.supabase.from("stripe_awards").select("enrollment_id, awarded_at, note").in("enrollment_id", enrollmentIds).order("id").range(a, b)).then((data) => ({ data })),
     fetchAll((a, b) => ctx.supabase.from("promotion_approvals").select("enrollment_id, rank_id, approved_at, note").in("enrollment_id", enrollmentIds).order("id").range(a, b)).then((data) => ({ data })),
+    ctx.supabase.rpc("progress_pace", { p_person_ids: [...new Set(rows.map((r) => r.person_id as string))] }),
   ]);
+  const today = todayIn(ctx.tz);
+  const paceOf = new Map((paces.data ?? []).map((p) => [p.enrollment_id, p]));
 
   const programName = new Map((programs.data ?? []).map((p) => [p.id, p.name]));
   return rows.map((r) => {
@@ -75,6 +80,7 @@ export async function getProgress(ctx: Ctx, f: { personIds?: string[]; enrollmen
       signoffs: [...signed],
       approved,
     });
+    const pace = paceOf.get(eid);
     const history: EnrollmentProgress["history"] = [
       ...(promotions.data ?? []).filter((p) => p.enrollment_id === eid).map((p) => ({
         at: p.promoted_at, kind: "promotion" as const,
@@ -103,6 +109,7 @@ export async function getProgress(ctx: Ctx, f: { personIds?: string[]; enrollmen
       requiresApproval: Boolean(r.requires_instructor_approval),
       approved,
       eligibility,
+      forecast: forecast({ result: eligibility, recentClasses: pace?.recent_classes ?? 0, observedDays: pace?.observed_days ?? 56, today, test: pace?.test_on ? { name: pace.test_name, on: pace.test_on } : null }),
       ladder: (ranks.data ?? []).filter((k) => k.program_id === r.program_id).map((k) => ({ id: k.id, name: k.name, color: k.belt_color, position: k.position })),
       history,
     };

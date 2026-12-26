@@ -13,6 +13,9 @@ export interface DriftFeatures {
   tenureDays: number;
   /** Injury / behaviour / billing notes in the last 30 days. */
   concernNotes30d: number;
+  /** Days the school was closed in each window; they don't count against the student. */
+  closedRecent?: number;
+  closedPrior?: number;
 }
 
 export type DriftFactor = "attendance_drop" | "absent" | "past_due" | "new_member" | "concern_notes";
@@ -23,12 +26,14 @@ const perWeek = (n: number, weeks: number) => Math.round((n / weeks) * 10) / 10;
 
 export function scoreDrift(f: DriftFeatures, fmtMoney: (cents: number) => string = (c) => `$${(c / 100).toFixed(2)}`): DriftScore {
   const reasons: DriftReason[] = [];
-  const recentRate = f.recent4w / 4;
-  const priorRate = f.prior8w / 8;
+  const recentWeeks = Math.max(1, 4 - (f.closedRecent ?? 0) / 7);
+  const priorWeeks = Math.max(1, 8 - (f.closedPrior ?? 0) / 7);
+  const recentRate = f.recent4w / recentWeeks;
+  const priorRate = f.prior8w / priorWeeks;
   // A real habit (≥ 1 class/week before) that has fallen by a quarter or more.
   if (priorRate >= 1 && recentRate < priorRate * 0.75) {
     const drop = 1 - recentRate / priorRate;
-    reasons.push({ factor: "attendance_drop", points: Math.min(40, Math.round(45 * drop)), detail: `Attendance fell from ${perWeek(f.prior8w, 8)} to ${perWeek(f.recent4w, 4)} classes a week` });
+    reasons.push({ factor: "attendance_drop", points: Math.min(40, Math.round(45 * drop)), detail: `Attendance fell from ${perWeek(f.prior8w, priorWeeks)} to ${perWeek(f.recent4w, recentWeeks)} classes a week` });
   }
   if (f.daysSinceLast !== null && f.daysSinceLast >= 7) {
     const pts = f.daysSinceLast >= 14 ? Math.min(40, 15 + (f.daysSinceLast - 14)) : 8;

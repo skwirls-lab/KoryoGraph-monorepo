@@ -39,12 +39,12 @@ export const driftScore: Job = async ({ db, now, tenantId, log }) => {
     const { data: feats, error: fErr } = await db.rpc("drift_features", { p_tenant: e.tenant_id, p_today: today });
     if (fErr) throw new Error(`drift_features: ${fErr.message}`);
     const scored = (feats ?? []).map((f) => ({
-      f, s: scoreDrift({ recent4w: f.recent4w, prior8w: f.prior8w, daysSinceLast: f.days_since_last, pastDueCents: f.past_due_cents, tenureDays: f.tenure_days, concernNotes30d: f.concern_notes_30d }, (c) => formatMoney(c, t.currency)),
+      f, s: scoreDrift({ recent4w: f.recent4w, prior8w: f.prior8w, daysSinceLast: f.days_since_last, pastDueCents: f.past_due_cents, tenureDays: f.tenure_days, concernNotes30d: f.concern_notes_30d, closedRecent: f.closed_recent, closedPrior: f.closed_prior }, (c) => formatMoney(c, t.currency)),
     }));
     for (let i = 0; i < scored.length; i += 500) {
       const { error: upErr } = await db.from("risk_scores").upsert(scored.slice(i, i + 500).map(({ f, s }) => ({
         tenant_id: e.tenant_id, person_id: f.person_id, computed_on: today, score: s.score, level: s.level,
-        reasons: s.reasons as unknown as Json, features: { recent4w: f.recent4w, prior8w: f.prior8w, days_since_last: f.days_since_last, past_due_cents: f.past_due_cents, tenure_days: f.tenure_days, concern_notes_30d: f.concern_notes_30d },
+        reasons: s.reasons as unknown as Json, features: { recent4w: f.recent4w, prior8w: f.prior8w, days_since_last: f.days_since_last, past_due_cents: f.past_due_cents, tenure_days: f.tenure_days, concern_notes_30d: f.concern_notes_30d, closed_recent: f.closed_recent },
       })), { onConflict: "person_id,computed_on" });
       if (upErr) throw new Error(`risk_scores: ${upErr.message}`);
     }
@@ -54,13 +54,23 @@ export const driftScore: Job = async ({ db, now, tenantId, log }) => {
     const since = new Date(now.getTime() - 14 * 86_400_000).toISOString();
     const { data: recent } = high.length ? await db.from("approval_items").select("person_id").eq("tenant_id", e.tenant_id).eq("kind", "drift_outreach").or(`status.eq.pending,created_at.gte.${since}`) : { data: [] };
     const skip = new Set((recent ?? []).map((r) => r.person_id));
-    for (const { f, s } of high.filter(({ f }) => !skip.has(f.person_id)).slice(0, TOP_N)) {
+    const chosen = high.filter(({ f }) => !skip.has(f.person_id)).slice(0, TOP_N);
+    const { data: ctxRows } = chosen.length ? await db.rpc("drift_context", { p_tenant: e.tenant_id, p_person_ids: chosen.map(({ f }) => f.person_id) }) : { data: [] };
+    const background = new Map((ctxRows ?? []).map((c) => [c.person_id, [
+      c.usual_class ? `Usual class: ${c.usual_class}` : "",
+      c.rank_name ? `Belt: ${c.rank_name}${c.next_rank ? `, next is ${c.next_rank}${c.classes_to_next ? ` (${c.classes_to_next} classes to go)` : ""}` : ""}` : "",
+      c.siblings_active ? `${c.siblings_active} sibling${c.siblings_active === 1 ? "" : "s"} still training here` : "",
+      c.last_praise ? `Recent praise from an instructor: ${c.last_praise}` : "",
+      c.last_note ? `Staff note (don't quote): ${c.last_note}` : "",
+      c.last_outreach ? `They ${c.last_outreach}` : "",
+    ].filter(Boolean)]));
+    for (const { f, s } of chosen) {
       let draft: DriftOutreachOutput;
       let runId: string | null = null;
       let viaAi = true;
       let note = "";
       try {
-        const r = await ai.runTask(driftOutreach, { school: t.name, studentFirstName: f.first_name, minor: f.minor, level: s.level, reasons: s.reasons.map((x) => ({ factor: x.factor, detail: x.detail })) }, { tenantId: e.tenant_id });
+        const r = await ai.runTask(driftOutreach, { school: t.name, studentFirstName: f.first_name, minor: f.minor, level: s.level, context: background.get(f.person_id) ?? [], reasons: s.reasons.map((x) => ({ factor: x.factor, detail: x.detail })) }, { tenantId: e.tenant_id });
         draft = r.output;
         runId = r.runId;
         if (r.fixture) note = " (dev fixture draft)";

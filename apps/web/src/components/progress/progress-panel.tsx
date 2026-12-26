@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { describeGap } from "@koryo/eligibility";
-import { DateText } from "@koryo/ui/components/app/date-text";
+import { describeForecast, describeGap } from "@koryo/eligibility";
+import { DateText, formatDate } from "@koryo/ui/components/app/date-text";
 import { EmptyState } from "@koryo/ui/components/app/empty-state";
 import { RankBadge } from "@koryo/ui/components/app/rank-badge";
 import { Badge } from "@koryo/ui/components/ui/badge";
@@ -12,6 +12,7 @@ const ELIGIBILITY_TONE = { eligible: "border-success/50 text-success", almost: "
 const ELIGIBILITY_LABEL = { eligible: "Eligible to test", almost: "Almost eligible", not_yet: "Not yet eligible" } as const;
 
 function Bar({ label, have, need }: { label: string; have: number; need: number }) {
+  if (need <= 0) return null;
   const pct = need > 0 ? Math.min(100, Math.round((have / need) * 100)) : 100;
   return (
     <div className="space-y-1">
@@ -25,6 +26,8 @@ function Bar({ label, have, need }: { label: string; have: number; need: number 
 
 export interface ProgressPanelProps {
   personId: string;
+  /** First name for the forecast sentence. */
+  name?: string;
   progress: EnrollmentProgress[];
   timeZone: string;
   canPromote: boolean;
@@ -36,7 +39,7 @@ export interface ProgressPanelProps {
   feedbackBase?: string;
 }
 
-export function ProgressPanel({ personId, progress, timeZone, canPromote, canEnroll, programs, readOnly, feedbackBase }: ProgressPanelProps) {
+export function ProgressPanel({ personId, name = "This student", progress, timeZone, canPromote, canEnroll, programs, readOnly, feedbackBase }: ProgressPanelProps) {
   const enrolledIds = new Set(progress.map((p) => p.programId));
   const available = programs.filter((p) => !enrolledIds.has(p.id) && p.ranks.length > 0);
   return (
@@ -53,6 +56,7 @@ export function ProgressPanel({ personId, progress, timeZone, canPromote, canEnr
             {e.status !== "active" ? <Badge variant="outline" className="capitalize">{e.status}</Badge> : null}
             <Badge variant="outline" className={cn("ml-auto bg-transparent", ELIGIBILITY_TONE[e.eligibility.status])}>{ELIGIBILITY_LABEL[e.eligibility.status]}</Badge>
           </header>
+          {e.next && e.status === "active" ? <p className="rounded-lg bg-elevated px-4 py-3 text-sm" aria-label="Forecast">{describeForecast(e.forecast, name, e.next.name, (d) => formatDate(`${d}T12:00:00Z`, "UTC", "short"))}</p> : null}
           {e.next ? (
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-3">

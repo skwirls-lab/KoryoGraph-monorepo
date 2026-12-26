@@ -46,7 +46,7 @@ export default async function CompliancePage() {
         </section>
         <section aria-labelledby="certs-h" className="space-y-3">
           <h2 id="certs-h" className="text-lg font-semibold">Expired staff certifications <span className="text-fg-muted tabular">({certs?.length ?? 0})</span></h2>
-          {!certs?.length ? <p className="text-sm text-fg-muted">None. (Staff certifications are managed with staff profiles in M3.)</p> : (
+          {!certs?.length ? <p className="text-sm text-fg-muted">None.</p> : (
             <ul className="text-sm">{certs.map((c) => <li key={c.id}>{c.kind} expired {c.expires_at}</li>)}</ul>
           )}
         </section>

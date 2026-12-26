@@ -81,6 +81,7 @@ test.describe("@m4 growth agents", () => {
     test.setTimeout(120_000);
     const anon = await (await browser.newContext()).newPage();
     await anon.goto("/s/ridgeline/trial");
+    await anon.getByText("Me", { exact: true }).click();
     await anon.getByLabel("First name").fill("Sam");
     await anon.getByLabel("Last name").fill(last);
     await anon.getByLabel("Email").fill(`sam.${tag}@example.test`);

@@ -17,7 +17,7 @@ test.beforeAll(async () => {
 test.describe("@m0 auth", () => {
   test("password login lands each role on its surface", async ({ browser }) => {
     for (const [email, path, heading] of [
-      [owner, "/desk", "Dashboard"],
+      [owner, "/desk", "Today"],
       [instructor, "/mat", "Today"],
       [parent, "/home", "Home"],
     ] as const) {
@@ -60,7 +60,7 @@ test.describe("@m0 auth", () => {
     const link = await waitForLink(owner, /http:\/\/127\.0\.0\.1:54321\/auth\/v1\/verify\?[^"\s<]+/);
     await page.goto(link);
     await expect(page).toHaveURL(/\/desk$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   });
 
   test("sign out returns to /login and protects /desk again", async ({ page }) => {

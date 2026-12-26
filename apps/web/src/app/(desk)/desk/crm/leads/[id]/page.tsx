@@ -1,3 +1,4 @@
+import { formatDate } from "@koryo/ui/components/app/date-text";
 import Link from "next/link";
 import { forbidden, notFound } from "next/navigation";
 import { PageHeader } from "@koryo/ui/components/app/page-header";
@@ -68,7 +69,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
           </section>
           <section className={`${card} text-sm`} aria-labelledby="tasks-h">
             <h2 id="tasks-h" className="mb-2 text-base font-semibold">Tasks</h2>
-            {!l.tasks?.length ? <p className="text-fg-muted">None.</p> : <ul className="space-y-1">{l.tasks.map((t) => <li key={t.id} className={t.done_at ? "text-fg-muted line-through" : ""}>{t.title}{t.due_at ? ` · ${t.due_at.slice(0, 10)}` : ""}</li>)}</ul>}
+            {!l.tasks?.length ? <p className="text-fg-muted">None.</p> : <ul className="space-y-1">{l.tasks.map((t) => <li key={t.id} className={t.done_at ? "text-fg-muted line-through" : ""}>{t.title}{t.due_at ? ` · ${formatDate(t.due_at, ctx.tz, "short")}` : ""}</li>)}</ul>}
           </section>
         </div>
       </div>

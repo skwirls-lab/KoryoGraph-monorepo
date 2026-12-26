@@ -45,7 +45,11 @@ function discountCents(line: CartLine): number {
   return Math.min(gross, parseMoney(d) ?? 0);
 }
 
+/** A product button on the register; several sizes open a size picker. */
+export interface PosTile { id: string; name: string; imageUrl: string | null; variants: PosItem[] }
+
 export function PosRegister(props: {
+  tiles: PosTile[];
   locationId: string;
   currency: string;
   drawerOpen: boolean;
@@ -71,6 +75,7 @@ export function PosRegister(props: {
   const [attemptKey, setAttemptKey] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [sizing, setSizing] = useState<string | null>(null);
 
   const add = (item: PosItem) => {
     setCart((c) => {
@@ -211,7 +216,29 @@ export function PosRegister(props: {
               </li>
             ))}
           </ul>
-        ) : q && !pending ? <p className="text-sm text-fg-muted">No matches.</p> : null}
+        ) : q && !pending ? <p className="text-sm text-fg-muted">No matches.</p> : !q && !sale ? (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Popular items">
+            {props.tiles.map((t) => {
+              const only = t.variants.length === 1 ? t.variants[0] : undefined;
+              const prices = [...new Set(t.variants.map((v) => v.priceCents))].sort((a, b) => a - b);
+              return (
+                <li key={t.id} className="rounded-xl border border-default bg-elevated/40">
+                  <button type="button" className="flex min-h-20 w-full items-center gap-3 rounded-xl p-3 text-left hover:bg-elevated" aria-expanded={only ? undefined : sizing === t.id}
+                    onClick={() => { if (only) add(only); else setSizing(sizing === t.id ? null : t.id); }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URL */}
+                    {t.imageUrl ? <img src={t.imageUrl} alt="" className="size-12 shrink-0 rounded-lg object-cover" /> : null}
+                    <span className="min-w-0"><span className="block font-medium leading-tight">{t.name}</span><span className="text-sm text-fg-secondary tabular">{prices.length > 1 ? `from ${money(prices[0] ?? 0)}` : money(prices[0] ?? 0)}{only && only.onHand <= 0 ? ", out of stock" : ""}</span></span>
+                  </button>
+                  {sizing === t.id ? (
+                    <ul className="flex flex-wrap gap-1 px-3 pb-3" aria-label={`Sizes of ${t.name}`}>
+                      {t.variants.map((v) => <li key={v.variantId}><Button size="sm" variant="outline" className={v.onHand <= 0 ? "opacity-60" : undefined} aria-label={`${t.name} ${v.size ?? v.sku}${v.onHand <= 0 ? ", out of stock" : ""}`} onClick={() => { add(v); setSizing(null); }}>{v.size ?? v.sku}</Button></li>)}
+                    </ul>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
       </section>
 
       <aside className="space-y-3 rounded-xl border border-default bg-surface p-4" aria-labelledby="cart-h">
@@ -228,16 +255,15 @@ export function PosRegister(props: {
         ) : null}
         {household && household.sizes.some((s) => s.uniformSize) && !sale ? (
           <ul className="space-y-1 text-sm" aria-label="Sizes on file">
-            {household.sizes.filter((s) => s.uniformSize).map((s) => (
-              <li key={s.name} className="flex items-center gap-2">
-                <span className="flex-1">{s.name}: uniform {s.uniformSize}{s.beltSize ? `, belt ${s.beltSize}` : ""}</span>
-                <Button size="sm" variant="outline" disabled={pending} onClick={() => start(async () => {
-                  const r = await searchPosItems({ q: `DOBOK-${s.uniformSize}`, locationId });
-                  const hit = r.ok ? r.data.find((i) => i.sku?.toUpperCase() === `DOBOK-${s.uniformSize}`.toUpperCase()) : undefined;
-                  if (hit) add(hit); else toast.error(`No dobok in size ${s.uniformSize} in stock here.`);
-                })}>Add dobok ({s.uniformSize}) for {s.name}</Button>
-              </li>
-            ))}
+            {household.sizes.filter((s) => s.uniformSize).map((s) => {
+              const uniform = props.tiles.flatMap((t) => (/dobok|uniform|\bgi\b/i.test(t.name) ? t.variants : [])).find((v) => v.size?.toLowerCase() === s.uniformSize?.toLowerCase());
+              return (
+                <li key={s.name} className="flex items-center gap-2">
+                  <span className="flex-1">{s.name}: uniform {s.uniformSize}{s.beltSize ? `, belt ${s.beltSize}` : ""}</span>
+                  {uniform ? <Button size="sm" variant="outline" onClick={() => add(uniform)}>Add {uniform.name.toLowerCase()} ({s.uniformSize}) for {s.name}</Button> : null}
+                </li>
+              );
+            })}
           </ul>
         ) : null}
         {!household && !sale ? (

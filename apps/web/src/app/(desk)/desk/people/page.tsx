@@ -1,5 +1,6 @@
 import { Download, UserPlus } from "lucide-react";
 import Link from "next/link";
+import { formatDate } from "@koryo/ui/components/app/date-text";
 import { EmptyState } from "@koryo/ui/components/app/empty-state";
 import { PageHeader } from "@koryo/ui/components/app/page-header";
 import { Button } from "@koryo/ui/components/ui/button";
@@ -9,6 +10,7 @@ import { PeopleToolbar } from "@/components/people/people-toolbar";
 import { RiskList } from "@/components/risk/risk-list";
 import { todayIn } from "@/lib/people";
 import { requireSurfacePage } from "@/server/context";
+import { photoUrls } from "@/server/queries/photos";
 import { listPeople, parsePeopleFilters, tenantTags } from "@/server/queries/people";
 import { forbidden } from "next/navigation";
 
@@ -26,7 +28,14 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
   };
   const exportQs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => Boolean(e[1]))).toString();
 
-  const tableRows: PeopleTableRow[] = rows.map((r) => ({
+  const { data: summaries } = rows.length ? await ctx.supabase.from("v_student_summary").select("*").in("person_id", rows.map((r) => r.id as string)) : { data: [] };
+  const summaryOf = new Map((summaries ?? []).map((x) => [x.person_id, x]));
+  const photos = await photoUrls(ctx, rows.map((r) => r.photo_path));
+  const tableRows: PeopleTableRow[] = rows.map((r) => { const x = summaryOf.get(r.id); return {
+    photoUrl: photos.get(r.photo_path ?? "") ?? null,
+    rank: x?.rank_name ? { name: x.rank_name, color: x.belt_color ?? "#f5f5f5", stripes: x.stripes ?? 0, stripesMax: x.stripes_max ?? 0 } : null,
+    program: x?.program_name ?? null, plan: x?.plan_name ?? null, membershipStatus: x?.membership_status ?? null,
+    lastClass: x?.last_attended_at ? formatDate(x.last_attended_at, ctx.tz, "short") : null,
     id: r.id as string,
     name: r.display_name ?? "",
     status: r.status ?? "active",
@@ -37,7 +46,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
     email: r.email,
     tags: r.tags ?? [],
     flags: r.type_flags ?? [],
-  }));
+  }; });
 
   return (
     <>
@@ -68,7 +77,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         {total === 0 && !filters.q && !filters.status && !filters.type && !filters.tag && !filters.risk ? (
           <EmptyState
             title="No people yet"
-            description="Add your first family, or import from your previous system (import arrives in M5)."
+            description="Add your first family, or import from your previous system."
             action={canWrite ? <Button asChild><Link href="/desk/people/new">Add family</Link></Button> : undefined}
           />
         ) : (

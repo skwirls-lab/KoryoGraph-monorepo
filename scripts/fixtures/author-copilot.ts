@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { actionBoard, billingRecovery, importMapping, copilotStep, driftOutreach, homeAssistant, inputHash, leadNextAction, lessonBuilder, nlReport, packingSlip, parentNarrative, scheduleSuggestion, SUGGESTION_KINDS, techniqueFeedback, transcribe } from "@koryo/ai";
+import { actionBoard, billingRecovery, importMapping, copilotStep, leadReply, driftOutreach, homeAssistant, inputHash, leadNextAction, lessonBuilder, nlReport, packingSlip, parentNarrative, scheduleSuggestion, SUGGESTION_KINDS, techniqueFeedback, transcribe } from "@koryo/ai";
 import { AB, AB_TRANSCRIPT } from "../../tests/fixtures/action-board";
 import { DEMO_CLASS, DEMO_CLASS_TRANSCRIPT } from "../../tests/fixtures/demo-class";
 import { sid } from "../lib/ids";
@@ -64,9 +64,33 @@ cp("Draft a friendly text to Maya Cooper's family about coming back to class", [
   { type: "answer", text: "I drafted a friendly text to Maya's family. It's waiting in Approvals for someone to review — nothing has been sent.", citations: [{ kind: "person", id: MAYA, label: "Maya Cooper" }, { kind: "approval", id: "queue", label: "Approvals" }] },
 ]);
 
+// Questions the canned reports can't answer: real SQL over the copilot's views, so the numbers are live even here.
+const q = (sql: string, purpose: string) => ({ type: "tool", tool: "query_data", args: { sql, purpose } });
+const asked = (label: string) => [{ kind: "report", id: "query", label }];
+cp("Who is ready to test?", [
+  q("with r as (select person_id, name, rank, next_rank, classes_have, row_number() over (order by classes_have - classes_need desc, name) as n from v_belt_progress where ready_to_test) select count(*) as total, string_agg(case when n <= 10 then concat('- ', name, ': ', rank, ' to ', next_rank) end, '\n' order by n) as list from r", "students who meet every requirement for their next belt"),
+  { type: "answer", text: "{{obs.0.rows.0.total}} students meet every requirement for their next belt. The ones who have waited longest:\n{{obs.0.rows.0.list}}\n\nWant me to draft a text inviting them to the next test?", citations: asked("Students ready for their next belt") },
+]);
+cp("Which classes are the emptiest?", [
+  q("with c as (select class_name, weekday, start_time, round(avg(checked_in), 1) as avg_students, count(*) as held from v_classes where on_date >= current_date - 56 and on_date < current_date and status <> 'cancelled' group by class_name, weekday, start_time having count(*) >= 4), r as (select *, row_number() over (order by avg_students, class_name) as n from c) select string_agg(concat('- ', class_name, ', ', weekday, ' ', start_time, ': ', avg_students, ' students on average'), '\n' order by n) as list from r where n <= 5", "average check-ins per weekly class, last 8 weeks"),
+  { type: "answer", text: "Your five quietest weekly classes over the last 8 weeks:\n{{obs.0.rows.0.list}}\n\nMerging or moving one frees an instructor hour. The Schedule page has suggested times based on demand.", citations: asked("Average check-ins per class, last 8 weeks") },
+]);
+cp("Remind me to call the Cooper family on Monday", [
+  { type: "tool", tool: "find_person", args: { query: "Maya Cooper" } },
+  { type: "tool", tool: "propose_task", args: { title: "Call the Cooper family", person_id: MAYA } },
+  { type: "answer", text: "I've suggested a to-do to call the Cooper family. It becomes a task once someone approves it in Approvals.", citations: [{ kind: "person", id: MAYA, label: "Maya Cooper" }, { kind: "approval", id: "queue", label: "Approvals" }] },
+]);
+
 const home = (q: string, out: unknown) => write("home_assistant", homeAssistant.fixtureKey!({ question: q, school: "", studentNames: [], householdFacts: "", kb: [] }), { output: out });
 home("Can I get a refund for a testing fee?", { answer: "Yes — testing fees are refundable up to 48 hours before the test. After that they aren't refundable, but if your student doesn't pass they can retest at the next test at no extra charge.", citations: [sid(`kb_chunk:${REFUND_DOC}:0`), sid(`kb_chunk:${TESTING_DOC}:0`)], escalate: false });
 home("How is Riley Adams doing in class?", { answer: "I can only help with your own family, so I can't share anything about other students. If you'd like, I can pass your question to the front desk.", citations: [], escalate: true });
+
+// Front desk agent: a lead texting about a trial. Classes are offered by ref; dates come from the live schedule.
+const lead = (text: string, out: unknown) => write("lead_reply", leadReply.fixtureKey!({ school: "", today: "", contactName: "", studentName: null, studentAge: null, interestedIn: null, firstMessage: null, trialBooked: null, attendedTrial: false,
+  conversation: [{ from: "them", text }], classes: [{ ref: "A", name: "", when: "" }], documents: [] }), { output: out });
+lead("Hi, my daughter is 7 and a bit shy. What should she wear to a first class?", { reply: "Comfy clothes she can move in and bare feet are perfect, no uniform needed. Lots of our beginners start out shy. Would a weekday afternoon or Saturday suit you better for her free trial?", book: null, handoff: false, handoffReason: null });
+lead("The first one works for us", { reply: "You're booked in for the first class we offered. Come about 10 minutes early and ask for the front desk. See you both then!", book: "A", handoff: false, handoffReason: null });
+lead("How much is it per month?", { reply: "Memberships start at $99 a month.", book: null, handoff: false, handoffReason: null });
 
 // Drift outreach drafts, keyed by the combination of signals (and whether we're writing to a parent).
 const COMBOS: string[][] = [["absent", "attendance_drop"], ["absent", "attendance_drop", "past_due"], ["absent", "past_due"], ["absent"], ["attendance_drop", "past_due"],
@@ -78,7 +102,7 @@ const EXPLAIN: Record<string, string> = {
 for (const combo of COMBOS) {
   for (const minor of [true, false]) {
     const reasons = combo.map((f) => ({ factor: f, detail: f }));
-    const key = driftOutreach.fixtureKey!({ school: "", studentFirstName: "", minor, level: "high", reasons });
+    const key = driftOutreach.fixtureKey!({ school: "", studentFirstName: "", minor, level: "high", context: [], reasons });
     const explanation = `Flagged because ${combo.map((f) => EXPLAIN[f]).join(", and ")}. A personal check-in now is more likely to bring them back than a reminder later.`;
     write("drift_outreach", key, { output: minor ? {
       explanation,

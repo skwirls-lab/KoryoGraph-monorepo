@@ -16,7 +16,7 @@ export const leadScoring: Job = async ({ db, now, tenantId, log }) => {
   // scored_at just after the row's own updated_at (set by trigger on this write), so the stamp itself doesn't re-queue it.
   const stamp = () => new Date(Date.now() + 1000).toISOString();
   for (const e of ents ?? []) {
-    const { data: leads } = await db.from("leads").select("id, source, message, created_at, updated_at, scored_at, trial_booking_id, pipeline_stages(key, kind), lead_activities(kind, at)")
+    const { data: leads } = await db.from("leads").select("id, source, message, created_at, updated_at, scored_at, trial_booking_id, prospect_age, people!leads_tenant_id_person_id_fkey(first_name), pipeline_stages(key, kind), lead_activities(kind, at, body)")
       .eq("tenant_id", e.tenant_id).order("updated_at", { ascending: false }).limit(1000);
     // PostgREST can't compare two columns, so "changed since scored" is decided here.
     const due = (leads ?? []).filter((l) => !l.scored_at || Date.parse(l.updated_at) > Date.parse(l.scored_at)).slice(0, 200);
@@ -37,7 +37,8 @@ export const leadScoring: Job = async ({ db, now, tenantId, log }) => {
       let suggestion: string | null = null;
       if (withAi.has(e.tenant_id)) {
         try {
-          const r = await ai.runTask(leadNextAction, { school: e.tenants?.name ?? "the school", stage, trialBooked: signals.trialBooked, trialAttended: signals.trialAttended, hasMessage: signals.hasMessage, lastTouchDays: signals.lastTouchDays, score }, { tenantId: e.tenant_id });
+          const r = await ai.runTask(leadNextAction, { school: e.tenants?.name ?? "the school", stage, trialBooked: signals.trialBooked, trialAttended: signals.trialAttended, hasMessage: signals.hasMessage, lastTouchDays: signals.lastTouchDays, score, name: l.people?.first_name, age: l.prospect_age, source: l.source, message: l.message?.slice(0, 500) ?? null,
+            recentActivity: [...acts].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 5).map((a) => `${a.at.slice(0, 10)} ${a.kind}: ${(a.body ?? "").slice(0, 200)}`) }, { tenantId: e.tenant_id });
           suggestion = r.output.nextAction;
           stats.suggested = Number(stats.suggested) + 1;
         } catch (err) {

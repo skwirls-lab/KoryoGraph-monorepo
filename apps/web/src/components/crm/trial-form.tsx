@@ -112,7 +112,7 @@ export function TrialForm({ slug, school, phone, timezone, programs, sessions, u
             <span className="font-medium">Contact me to find a time</span>
           </label>
         </div>
-        {!showAll && classes.length > FIRST_SHOWN ? <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setShowAll(true)}>Show {classes.length - FIRST_SHOWN} more times</Button> : null}
+        {!showAll && classes.length > FIRST_SHOWN ? <Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => setShowAll(true)}>Show {classes.length - FIRST_SHOWN} more time{classes.length - FIRST_SHOWN === 1 ? "" : "s"}</Button> : null}
       </fieldset>
 
       <fieldset className="space-y-3">

@@ -1,6 +1,7 @@
 import "server-only";
 import { addDays, localDate } from "@koryo/scheduling";
 import type { Ctx } from "../context";
+import { fetchAll } from "../lib/fetch-all";
 
 export async function rosterReport(ctx: Ctx, status?: string) {
   let q = ctx.supabase.from("v_member_roster").select("*").order("last_name").order("first_name").range(0, 4999);
@@ -15,11 +16,10 @@ export async function attendanceReport(ctx: Ctx, weeks: number, locationId: stri
   const d0 = new Date(`${today}T12:00:00Z`);
   const thisMonday = addDays(today, -((d0.getUTCDay() + 6) % 7));
   const from = addDays(thisMonday, -7 * weeks);
-  let q = ctx.supabase.from("v_attendance_by_class").select("week_start, class_name, sessions, attendances").gte("week_start", from).lte("week_start", today);
-  if (locationId) q = q.eq("location_id", locationId);
-  const { data, error } = await q.order("week_start").range(0, 9999);
-  if (error) throw new Error(`attendance: ${error.message}`);
-  const rows = data ?? [];
+  const rows = await fetchAll((a, b) => {
+    const q = ctx.supabase.from("v_attendance_by_class").select("week_start, class_name, sessions, attendances").gte("week_start", from).lte("week_start", today);
+    return (locationId ? q.eq("location_id", locationId) : q).order("week_start").order("class_name").order("location_id").range(a, b);
+  });
   const byWeek = new Map<string, number>();
   // `weeks` full weeks plus the current (partial) week, aligned to Mondays.
   for (let i = weeks; i >= 0; i--) byWeek.set(addDays(thisMonday, -7 * i), 0);

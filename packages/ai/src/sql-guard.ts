@@ -15,11 +15,23 @@ export const REPORT_VIEWS = {
   v_churn: "person_name, plan_name, status, starts_at date, ended_on date, tenure_months int, reason text, still_member bool",
   v_staff_sessions: "staff_name, period text (YYYY-MM), sessions int, hours numeric — classes taught",
   v_risk: "person_name, level (low|medium|high), score int, computed_on date — drift risk",
+  v_people: "person_id uuid, household_id uuid, name, household_name, status (active|trial|on_hold|lead|alumni|cancelled|guardian_only), roles text[] (student|guardian|staff|lead), age int, birthday_month int, program, rank, stripes int, plan, membership_status, classes_left_in_pack int, last_class_on date, classes_30d int, joined_on date, tags text[] — one row per person",
+  v_belt_progress: "person_id uuid, name, program, rank, next_rank, classes_have int, classes_need int, days_have int, days_need int, skills_signed int, skills_required int, needs_instructor_ok bool, instructor_ok bool, ready_to_test bool, classes_last_8_weeks int — who is ready or close to their next belt",
+  v_classes: "class_name, on_date date, weekday (Monday…), start_time 'HH24:MI', programs, instructors, status (scheduled|cancelled|completed), capacity int, booked int, checked_in int — one row per class, last 400 days to 60 days ahead",
+  v_belt_tests: "test_name, on_date date, test_status (draft|open|closed|completed), person_id uuid, name, testing_for, registration (invited|registered|paid|confirmed|withdrawn|passed|conditional|failed), fee_cents int — one row per registration; a test with nobody has one row with null name",
+  v_events: "event_name, kind (event|camp|party|seminar|tournament|ceremony), on_date date, status, capacity int, registered int",
+  v_memberships: "person_id uuid, household_id uuid, name, plan, status (trial|active|past_due|suspended|on_hold|cancelled|expired|pending), monthly_cents int, started_on date, ends_on date, hold_until date, cancel_on date, next_bill_on date, autopay bool, has_card bool",
+  v_balances: "household_id uuid, household_name, open_cents int, past_due_cents int, credit_cents int, student_ids uuid[], last_class_on date — families with money owed or credit",
+  v_leads: "person_id uuid, name, prospect_age int, stage, stage_kind (open|won|lost), source, interested_in, created_on date, days_in_stage int, next_action, next_action_on date, score int, lost_reason",
+  v_stock: "product, category, size, sku, location, on_hand int, reorder_at int, running_low bool, price_cents int",
+  v_retail_sales: "on_date date, product, size, qty int, total_cents int, is_return bool",
+  v_tasks: "title, about (person), due_on date, done_on date (null = open), overdue bool",
+  v_winback: "person_id uuid, name, reached_on date, returned_on date, outcome (returned|not_returned|waiting) — what happened after an at-risk message",
 } as const;
 
 const FUNCTIONS = new Set([
   "count", "sum", "avg", "min", "max", "round", "coalesce", "nullif", "greatest", "least", "date_trunc", "extract", "date_part", "to_char",
-  "lower", "upper", "trim", "abs", "floor", "ceil", "now", "age", "concat", "length", "string_agg", "cast", "make_date", "to_date",
+  "lower", "upper", "trim", "abs", "floor", "ceil", "now", "age", "concat", "length", "string_agg", "cast", "make_date", "to_date", "row_number", "rank", "dense_rank", "lag", "lead", "array_agg", "array_length", "cardinality", "unnest", "bool_or", "bool_and", "mode", "initcap", "split_part", "replace", "left", "right",
 ]);
 /** Words that may precede "(" without being a function call. */
 const PAREN_KEYWORDS = new Set(["in", "over", "filter", "as", "exists", "any", "all", "not", "and", "or", "select", "from", "join", "on", "where", "when", "then", "else", "case", "using", "by", "values", "within", "partition"]);

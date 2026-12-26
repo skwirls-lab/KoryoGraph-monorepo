@@ -3,7 +3,7 @@
 import { Inbox, Lock, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { Button } from "@koryo/ui/components/ui/button";
 import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
@@ -11,6 +11,7 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@koryo/ui/components/ui/sheet";
 import { cn } from "@koryo/ui/lib/utils";
 import type { ResolvedNavItem } from "@/lib/nav";
+import { searchDesk, type SearchHit } from "@/server/actions/search";
 import { NavIcon } from "./nav-icon";
 import { TenantSwitcher, type TenantOption } from "./tenant-switcher";
 import { UserMenu } from "./user-menu";
@@ -37,17 +38,19 @@ function NavList({ nav, pathname, onNavigate }: { nav: ResolvedNavItem[]; pathna
   return (
     <nav aria-label="Desk">
       <ul className="space-y-0.5">
-        {nav.map((item) => {
+        {nav.map((item, n) => {
+          const heading = item.group && item.group !== nav[n - 1]?.group ? item.group : null;
           const active = isActive(pathname, item.href);
           const href = item.locked ? `/desk/upgrade?module=${item.module ?? ""}` : item.href;
           return (
             <li key={item.href}>
+              {heading ? <p className="px-3 pb-1 pt-4 text-xs font-semibold text-fg-muted">{heading}</p> : null}
               <Link
                 href={href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-fg-secondary no-underline transition-colors hover:bg-elevated hover:text-fg",
+                  "flex min-h-9 items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium text-fg-secondary no-underline transition-colors hover:bg-elevated hover:text-fg",
                   active && "bg-brand-subtle text-fg",
                 )}
               >
@@ -71,6 +74,17 @@ export function DeskShell({ nav, tenant, tenants, user, approvals = 0, logoUrl =
   const [paletteQuery, setPaletteQuery] = useState("");
   const copilot = nav.find((i) => i.href === "/desk/copilot" && !i.locked);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [searchedFor, setSearchedFor] = useState("");
+  const [searching, startSearch] = useTransition();
+  const debounce = useRef<number | undefined>(undefined);
+  const onQuery = (q: string) => {
+    setPaletteQuery(q);
+    window.clearTimeout(debounce.current);
+    if (q.trim().length < 2) return setHits([]);
+    debounce.current = window.setTimeout(() => startSearch(async () => { const r = await searchDesk(q); setHits(r.ok ? r.data : []); setSearchedFor(q); }), 150);
+  };
+  const go = (href: string) => { setPaletteOpen(false); setPaletteQuery(""); setHits([]); router.push(href); };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -91,7 +105,7 @@ export function DeskShell({ nav, tenant, tenants, user, approvals = 0, logoUrl =
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[240px_1fr] print:block">
-      <aside className="hidden border-r border-default bg-panel p-4 lg:flex lg:flex-col lg:gap-6 print:!hidden">
+      <aside className="hidden border-r border-default bg-panel p-4 lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-4 lg:overflow-y-auto print:!hidden">
         <div className="px-2 pt-1">{brand}</div>
         <NavList nav={nav} pathname={pathname} />
       </aside>
@@ -134,20 +148,19 @@ export function DeskShell({ nav, tenant, tenants, user, approvals = 0, logoUrl =
           {children}
         </main>
       </div>
-      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} title="Go to" description="Jump to a page">
-        <CommandInput placeholder={copilot ? "Go to… or ask the copilot" : "Go to…"} value={paletteQuery} onValueChange={setPaletteQuery} />
+      <CommandDialog open={paletteOpen} onOpenChange={setPaletteOpen} title="Search" description="Find a student, family, invoice or page">
+        <CommandInput placeholder="Find a student, family, phone number, invoice or page" value={paletteQuery} onValueChange={onQuery} />
         <CommandList>
-          <CommandEmpty>No matching pages.</CommandEmpty>
-          {copilot && paletteQuery.trim().length > 2 ? (
-            <CommandGroup heading="Ask">
-              <CommandItem value={`ask copilot ${paletteQuery}`} onSelect={() => {
-                setPaletteOpen(false);
-                router.push(`/desk/copilot?q=${encodeURIComponent(paletteQuery.trim())}`);
-                setPaletteQuery("");
-              }}>
-                <NavIcon icon="bot" className="size-4" />
-                Ask Copilot: “{paletteQuery.trim()}”
-              </CommandItem>
+          <CommandEmpty>{searching ? "Searching…" : "Nothing found."}</CommandEmpty>
+          {hits.length ? (
+            <CommandGroup heading="People and records">
+              {hits.map((h) => (
+                <CommandItem key={`${h.kind}-${h.id}`} value={`${paletteQuery} ${h.title} ${h.subtitle} ${h.id}`} onSelect={() => go(h.href)}>
+                  {h.beltColor ? <span aria-hidden className="h-2.5 w-6 shrink-0 rounded-sm border border-strong" style={{ backgroundColor: h.beltColor }} /> : <NavIcon icon={h.kind === "invoice" ? "credit-card" : h.kind === "household" ? "home" : "users"} className="size-4" />}
+                  <span className="min-w-0 truncate font-medium">{h.title}</span>
+                  <span className="min-w-0 truncate text-xs text-fg-muted">{h.subtitle}</span>
+                </CommandItem>
+              ))}
             </CommandGroup>
           ) : null}
           <CommandGroup heading="Pages">
@@ -166,6 +179,19 @@ export function DeskShell({ nav, tenant, tenants, user, approvals = 0, logoUrl =
               </CommandItem>
             ))}
           </CommandGroup>
+          {/* Appears with the results, never before them, so Enter opens the first match. */}
+          {copilot && paletteQuery.trim().length > 2 && searchedFor === paletteQuery ? (
+            <CommandGroup heading="Ask">
+              <CommandItem value={`ask copilot ${paletteQuery}`} onSelect={() => {
+                setPaletteOpen(false);
+                router.push(`/desk/copilot?q=${encodeURIComponent(paletteQuery.trim())}`);
+                setPaletteQuery("");
+              }}>
+                <NavIcon icon="bot" className="size-4" />
+                Ask Copilot: “{paletteQuery.trim()}”
+              </CommandItem>
+            </CommandGroup>
+          ) : null}
         </CommandList>
       </CommandDialog>
     </div>

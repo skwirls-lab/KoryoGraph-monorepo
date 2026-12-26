@@ -151,3 +151,19 @@ for (const name of ["kb_schedule_digest", "drift_score", "lead_scoring", "schedu
     say(`narratives: ${drafts.length} approved and published to the Cooper family's Home`);
   }
 }
+
+// Two leads text the school; the front desk agent drafts replies that wait in Approvals and the inbox.
+{
+  const existing = await must(db.from("approval_items").select("id").eq("tenant_id", T).eq("kind", "lead_reply").limit(1), "lead replies");
+  if (!existing.length) {
+    const leads = await must(db.from("leads").select("id, people!leads_tenant_id_person_id_fkey(phone), pipeline_stages!inner(key)").eq("tenant_id", T).in("pipeline_stages.key", ["new", "contacted"]).is("converted_household_id", null).order("created_at", { ascending: false }).limit(2), "leads to text");
+    const texts = ["Hi, my daughter is 7 and a bit shy. What should she wear to a first class?", "How much is it per month?"];
+    // The school's texting number exists only for these inbound texts; nothing can be sent without Twilio keys.
+    const { data: t } = await db.from("tenants").select("settings").eq("id", T).single();
+    const settings = (t?.settings ?? {}) as Record<string, unknown>;
+    if (!settings.sms_number) await must(db.from("tenants").update({ settings: { ...settings, sms_number: "+15550103300" } as never }).eq("id", T).select("id"), "texting number");
+    for (const [i, l] of leads.entries()) if (l.people?.phone) await must(db.rpc("inbound_sms", { p_to: String(settings.sms_number ?? "+15550103300"), p_from: l.people.phone, p_body: texts[i] ?? "", p_sid: `SMdemo${i}` }), "lead text");
+    await job("lead_replies");
+    say(`front desk agent: ${leads.length} lead texts answered with drafts`);
+  }
+}

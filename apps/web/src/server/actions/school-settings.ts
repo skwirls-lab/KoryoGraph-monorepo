@@ -2,7 +2,7 @@
 
 import type { Json } from "@koryo/db/types";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
+import type { z } from "zod";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { SCHOOL_SETTINGS, type SettingsGroup } from "@/lib/school-settings";
 import { getCtx } from "../context";

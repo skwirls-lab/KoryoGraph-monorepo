@@ -45,6 +45,7 @@ test.describe("@m3 CRM pipeline & trials", () => {
     const anon = await (await browser.newContext()).newPage();
     await anon.goto("/s/ridgeline/trial?utm_source=flyer&utm_campaign=fall");
     await expectNoSeriousA11yViolations(anon);
+    await anon.getByText("Me", { exact: true }).click();
     await anon.getByLabel("First name").fill("Pat");
     await anon.getByLabel("Last name").fill(last);
     await anon.getByLabel("Email").fill(email);
@@ -56,6 +57,7 @@ test.describe("@m3 CRM pipeline & trials", () => {
 
     // 2. The same email again merges into the same lead.
     await anon.goto("/s/ridgeline/trial");
+    await anon.getByText("Me", { exact: true }).click();
     await anon.getByLabel("First name").fill("Pat");
     await anon.getByLabel("Email").fill(email.toUpperCase());
     await anon.getByLabel("Anything we should know?").fill("Can my brother come too?");

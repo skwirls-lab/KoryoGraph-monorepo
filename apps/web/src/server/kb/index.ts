@@ -61,3 +61,17 @@ export async function searchKb(db: Db, ai: Ai, query: string, ctx: { tenantId: s
     hits: (data ?? []).map((h) => ({ chunkId: h.chunk_id, documentId: h.document_id, title: h.title, kind: h.kind, content: h.content, score: h.score, vectorRank: h.vector_rank, textRank: h.text_rank })),
   };
 }
+
+/** Search one school's family-readable documents from a job (service role). */
+export async function searchPublicKb(db: Db, ai: Ai, query: string, tenantId: string): Promise<{ title: string; content: string }[]> {
+  let vector: { p_embedding: string; p_model: string } | null = null;
+  try {
+    const r = await ai.embed([query], { tenantId, userId: null });
+    if (r.vectors[0]) vector = { p_embedding: vectorLiteral(r.vectors[0]), p_model: r.model };
+  } catch (err) {
+    if (!(err instanceof AiError)) throw err; // no key, over budget…: text search still works
+  }
+  const { data, error } = await db.rpc("kb_search_public", { p_tenant: tenantId, p_query: query, ...(vector ?? {}) });
+  if (error) throw new Error(`kb_search_public: ${error.message}`);
+  return data ?? [];
+}

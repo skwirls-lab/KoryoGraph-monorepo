@@ -2,6 +2,7 @@ import "server-only";
 import type { Views } from "@koryo/db/types";
 import { PERSON_STATUSES, type PersonStatus } from "@/lib/people";
 import type { Ctx } from "../context";
+import { fetchAll } from "../lib/fetch-all";
 
 export type PersonRow = Views<"v_people_search">;
 
@@ -45,7 +46,8 @@ export async function listPeople(ctx: Ctx, f: PeopleFilters, all = false): Promi
   if (f.tag) query = query.contains("tags", [f.tag]);
   if (f.type) query = query.contains("type_flags", [f.type]);
   if (f.risk) {
-    const { data: risky } = await ctx.supabase.from("v_risk_latest").select("person_id").in("level", f.risk === "high" ? ["high"] : ["high", "medium"]).limit(2000);
+    const levels = f.risk === "high" ? ["high"] : ["high", "medium"];
+    const { data: risky } = await ctx.supabase.from("v_risk_latest").select("person_id").in("level", levels).order("score", { ascending: false }).limit(300);
     query = query.in("id", (risky ?? []).map((r) => r.person_id ?? "").filter(Boolean).concat("00000000-0000-0000-0000-000000000000"));
   }
   query = query.order("last_name").order("first_name").order("id");
@@ -54,7 +56,9 @@ export async function listPeople(ctx: Ctx, f: PeopleFilters, all = false): Promi
     const from = ((f.page ?? 1) - 1) * size;
     query = query.range(from, from + size - 1);
   } else {
-    query = query.range(0, 9999);
+    // Exports: every page, in the same order.
+    const rows = await fetchAll((a, b) => query.range(a, b));
+    return { rows, total: rows.length };
   }
   const { data, count, error } = await query;
   if (error) throw new Error(`listPeople: ${error.message}`);
@@ -62,8 +66,8 @@ export async function listPeople(ctx: Ctx, f: PeopleFilters, all = false): Promi
 }
 
 export async function tenantTags(ctx: Ctx): Promise<string[]> {
-  const { data } = await ctx.supabase.from("people").select("tags").not("tags", "eq", "{}").limit(2000);
-  return [...new Set((data ?? []).flatMap((r) => r.tags))].sort();
+  const { data } = await ctx.supabase.rpc("tenant_tags");
+  return data ?? [];
 }
 
 export async function getPerson(ctx: Ctx, id: string) {

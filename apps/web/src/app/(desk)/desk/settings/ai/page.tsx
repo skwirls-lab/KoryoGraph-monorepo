@@ -4,8 +4,9 @@ import { PageHeader } from "@koryo/ui/components/app/page-header";
 import { Badge } from "@koryo/ui/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@koryo/ui/components/ui/table";
 import { TIERS } from "@koryo/ai";
-import { BillingRecoveryMode, BudgetForm, TestConnection } from "@/components/ai/ai-settings-controls";
+import { AgentMode, BillingRecoveryMode, BudgetForm, TestConnection } from "@/components/ai/ai-settings-controls";
 import { aiFor } from "@/server/ai";
+import { leadReplyMode, narrativeMode } from "@/lib/school-settings";
 import { requireSurfacePage } from "@/server/context";
 
 export const metadata = { title: "AI settings" };
@@ -37,7 +38,7 @@ export default async function AiSettingsPage() {
   }
   return (
     <>
-      <PageHeader eyebrow={<Link href="/desk/settings">Settings</Link>} title="AI" description="The AI layer runs through OpenRouter. Every run is logged here; nothing is sent to families without staff approval." />
+      <PageHeader eyebrow={<Link href="/desk/settings">Settings</Link>} title="AI" description="The AI layer runs through OpenRouter. Every run is logged here. Drafts wait for approval unless you choose otherwise below." />
       <div className="grid gap-4 xl:grid-cols-2">
         <section className={card} aria-labelledby="provider-h">
           <h2 id="provider-h" className="mb-3 text-base font-semibold">Provider</h2>
@@ -62,7 +63,11 @@ export default async function AiSettingsPage() {
         <section className={card} aria-labelledby="agents-h">
           <h2 id="agents-h" className="mb-3 text-base font-semibold">Agents</h2>
           <BillingRecoveryMode mode={recovery} />
-          <p className="mt-2 text-xs text-fg-muted">When a payment fails, the reminder can be written for that family&apos;s situation. Weekly family updates and lead suggestions always wait for approval or stay internal.</p>
+          <p className="mt-2 text-xs text-fg-muted">When a payment fails, the reminder can be written for that family&apos;s situation. </p>
+          {ctx.modules.has("grow") ? <div className="mt-4"><AgentMode id="ai-lead-replies" setting="lead_replies" label="Texts from new leads" value={leadReplyMode(tenant?.settings)} options={[{ value: "off", label: "Off" }, { value: "approve", label: "Draft a reply for approval" }, { value: "auto", label: "Reply automatically" }]}
+            hint="Answers from your knowledge base, offers classes with room and books the one they pick. Prices that aren't in your documents, health questions, complaints and anyone asking for a person always come to you. Automatic replies say they're automated." /></div> : null}
+          <div className="mt-4"><AgentMode id="ai-narratives" setting="narratives" label="Weekly family updates" value={narrativeMode(tenant?.settings)} options={[{ value: "approve", label: "Wait for approval" }, { value: "auto", label: "Publish automatically" }]}
+            hint="Short notes on Home about each child's week, written from attendance, sign-offs and progress notes." /></div>
         </section>
         <section className={card} aria-labelledby="tiers-h">
           <h2 id="tiers-h" className="mb-3 text-base font-semibold">Model tiers</h2>

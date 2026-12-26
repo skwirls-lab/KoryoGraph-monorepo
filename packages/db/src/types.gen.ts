@@ -251,6 +251,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "afterschool_enrollments_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "afterschool_enrollments_tenant_id_program_id_fkey"
             columns: ["tenant_id", "program_id"]
             isOneToOne: false
@@ -778,6 +785,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "approval_items_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       attendance: {
@@ -914,6 +928,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "attendance_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "attendance_tenant_id_session_id_fkey"
@@ -1092,6 +1113,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "authorized_pickups_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       automation_runs: {
@@ -1193,6 +1221,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "automation_runs_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -1436,6 +1471,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "bookings_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "bookings_tenant_id_session_id_fkey"
@@ -1761,6 +1803,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "class_packs_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       class_recordings: {
@@ -1831,6 +1880,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "approval_items"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_recordings_approval_item_id_fkey"
+            columns: ["approval_item_id"]
+            isOneToOne: false
+            referencedRelation: "v_outreach_outcomes"
+            referencedColumns: ["approval_id"]
           },
           {
             foreignKeyName: "class_recordings_tenant_id_fkey"
@@ -2347,6 +2403,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "communications_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "communications_tenant_id_thread_id_fkey"
             columns: ["tenant_id", "thread_id"]
             isOneToOne: false
@@ -2452,6 +2515,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "consents_tenant_id_guardian_person_id_fkey"
+            columns: ["tenant_id", "guardian_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "consents_tenant_id_person_id_fkey"
             columns: ["tenant_id", "person_id"]
             isOneToOne: false
@@ -2478,6 +2548,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "consents_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -2842,6 +2919,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "documents_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       dunning_policies: {
@@ -2997,6 +3081,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "enrollments_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "enrollments_tenant_id_program_id_fkey"
             columns: ["tenant_id", "program_id"]
             isOneToOne: false
@@ -3104,6 +3195,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "event_checkins_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -3428,6 +3526,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "event_registrations_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -3796,6 +3901,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "gear_fulfilments_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       holidays: {
@@ -3900,6 +4012,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "home_updates_approval_item_id_fkey"
+            columns: ["approval_item_id"]
+            isOneToOne: false
+            referencedRelation: "v_outreach_outcomes"
+            referencedColumns: ["approval_id"]
+          },
+          {
             foreignKeyName: "home_updates_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -3947,6 +4066,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "home_updates_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -4051,6 +4177,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "household_members_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       households: {
@@ -4145,6 +4278,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "households_tenant_id_primary_payer_person_id_fkey"
+            columns: ["tenant_id", "primary_payer_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -4745,6 +4885,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "invoices_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       job_runs: {
@@ -5152,6 +5299,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "kiosk_pins_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       lead_activities: {
@@ -5358,6 +5512,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "leads_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "leads_tenant_id_stage_id_fkey"
@@ -5614,6 +5775,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "makeup_credits_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "makeup_credits_used_booking_fk"
@@ -5882,6 +6050,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "memberships_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "memberships_tenant_id_plan_id_fkey"
@@ -6153,6 +6328,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "notes_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -6615,6 +6797,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "people_referred_by_fk"
+            columns: ["tenant_id", "referred_by_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "people_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -6721,6 +6910,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "people_medical_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -7147,6 +7343,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "pos_sales_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "pos_sales_tenant_id_terminal_reader_id_fkey"
             columns: ["tenant_id", "terminal_reader_id"]
             isOneToOne: false
@@ -7295,6 +7498,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "private_lesson_slots_tenant_id_booked_person_id_fkey"
+            columns: ["tenant_id", "booked_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "private_lesson_slots_tenant_id_fkey"
@@ -8329,6 +8539,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "risk_scores_approval_item_id_fkey"
+            columns: ["approval_item_id"]
+            isOneToOne: false
+            referencedRelation: "v_outreach_outcomes"
+            referencedColumns: ["approval_id"]
+          },
+          {
             foreignKeyName: "risk_scores_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -8376,6 +8593,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "risk_scores_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -8919,6 +9143,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "signature_requests_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "signature_requests_tenant_id_signature_id_fkey"
             columns: ["tenant_id", "signature_id"]
             isOneToOne: false
@@ -8952,6 +9183,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "signature_requests_tenant_id_signer_person_id_fkey"
+            columns: ["tenant_id", "signer_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "signature_requests_tenant_id_template_id_fkey"
@@ -9069,6 +9307,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "signatures_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "signatures_tenant_id_signer_person_id_fkey"
             columns: ["tenant_id", "signer_person_id"]
             isOneToOne: false
@@ -9095,6 +9340,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "signatures_tenant_id_signer_person_id_fkey"
+            columns: ["tenant_id", "signer_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "signatures_tenant_id_template_id_fkey"
@@ -9570,6 +9822,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "staff_profiles_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       stripe_awards: {
@@ -9854,6 +10113,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "tasks_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       tax_rates: {
@@ -10013,6 +10279,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "technique_submissions_approval_item_id_fkey"
+            columns: ["approval_item_id"]
+            isOneToOne: false
+            referencedRelation: "v_outreach_outcomes"
+            referencedColumns: ["approval_id"]
+          },
+          {
             foreignKeyName: "technique_submissions_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -10060,6 +10333,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "technique_submissions_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "technique_submissions_tenant_id_skill_id_fkey"
@@ -10772,6 +11052,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "testing_registrations_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "testing_registrations_tenant_id_promotion_id_fkey"
             columns: ["tenant_id", "promotion_id"]
             isOneToOne: false
@@ -10961,6 +11248,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "thread_messages_tenant_id_sender_person_id_fkey"
+            columns: ["tenant_id", "sender_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "thread_messages_tenant_id_thread_id_fkey"
@@ -11235,6 +11529,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "attendance_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       v_ai_usage: {
@@ -11478,6 +11779,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "memberships_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       v_class_roster: {
@@ -11590,6 +11898,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "consents_tenant_id_guardian_person_id_fkey"
+            columns: ["tenant_id", "guardian_person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "consents_tenant_id_person_id_fkey"
             columns: ["tenant_id", "person_id"]
             isOneToOne: false
@@ -11616,6 +11931,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "consents_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -11695,6 +12017,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "memberships_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -11874,6 +12203,13 @@ export type Database = {
             referencedColumns: ["tenant_id", "id"]
           },
           {
+            foreignKeyName: "enrollments_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
             foreignKeyName: "enrollments_tenant_id_program_id_fkey"
             columns: ["tenant_id", "program_id"]
             isOneToOne: false
@@ -12041,6 +12377,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "gear_fulfilments_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -12316,6 +12659,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "memberships_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       v_membership_spans: {
@@ -12394,6 +12744,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "memberships_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
           {
             foreignKeyName: "memberships_tenant_id_plan_id_fkey"
@@ -12478,6 +12835,13 @@ export type Database = {
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
           },
+          {
+            foreignKeyName: "memberships_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
         ]
       }
       v_mrr_monthly: {
@@ -12490,6 +12854,75 @@ export type Database = {
           tenant_id: string | null
         }
         Relationships: []
+      }
+      v_outreach_outcomes: {
+        Row: {
+          approval_id: string | null
+          outcome: string | null
+          person_id: string | null
+          person_name: string | null
+          reached_at: string | null
+          returned_at: string | null
+          tenant_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "approval_items_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "approval_items_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_mrr_monthly"
+            referencedColumns: ["tenant_id"]
+          },
+          {
+            foreignKeyName: "approval_items_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_owner_dashboard"
+            referencedColumns: ["tenant_id"]
+          },
+          {
+            foreignKeyName: "approval_items_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "approval_items_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_attendance_velocity"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
+            foreignKeyName: "approval_items_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_member_roster"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+          {
+            foreignKeyName: "approval_items_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_people_search"
+            referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "approval_items_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
+          },
+        ]
       }
       v_owner_dashboard: {
         Row: {
@@ -12776,6 +13209,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "risk_scores_approval_item_id_fkey"
+            columns: ["approval_item_id"]
+            isOneToOne: false
+            referencedRelation: "v_outreach_outcomes"
+            referencedColumns: ["approval_id"]
+          },
+          {
             foreignKeyName: "risk_scores_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
@@ -12823,6 +13263,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "v_people_search"
             referencedColumns: ["tenant_id", "id"]
+          },
+          {
+            foreignKeyName: "risk_scores_tenant_id_person_id_fkey"
+            columns: ["tenant_id", "person_id"]
+            isOneToOne: false
+            referencedRelation: "v_student_summary"
+            referencedColumns: ["tenant_id", "person_id"]
           },
         ]
       }
@@ -12934,6 +13381,49 @@ export type Database = {
           },
           {
             foreignKeyName: "class_sessions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_owner_dashboard"
+            referencedColumns: ["tenant_id"]
+          },
+        ]
+      }
+      v_student_summary: {
+        Row: {
+          belt_color: string | null
+          class_pack_remaining: number | null
+          classes_30d: number | null
+          last_attended_at: string | null
+          membership_status: string | null
+          person_id: string | null
+          photo_path: string | null
+          plan_name: string | null
+          program_id: string | null
+          program_name: string | null
+          programs: number | null
+          rank_name: string | null
+          status: string | null
+          stripes: number | null
+          stripes_max: number | null
+          tenant_id: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "people_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "tenants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "people_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "v_mrr_monthly"
+            referencedColumns: ["tenant_id"]
+          },
+          {
+            foreignKeyName: "people_tenant_id_fkey"
             columns: ["tenant_id"]
             isOneToOne: false
             referencedRelation: "v_owner_dashboard"
@@ -13280,9 +13770,26 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      desk_today: { Args: never; Returns: Json }
+      drift_context: {
+        Args: { p_person_ids: string[]; p_tenant: string }
+        Returns: {
+          classes_to_next: number
+          last_note: string
+          last_outreach: string
+          last_praise: string
+          next_rank: string
+          person_id: string
+          rank_name: string
+          siblings_active: number
+          usual_class: string
+        }[]
+      }
       drift_features: {
         Args: { p_tenant: string; p_today: string }
         Returns: {
+          closed_prior: number
+          closed_recent: number
           concern_notes_30d: number
           days_since_last: number
           first_name: string
@@ -13367,6 +13874,20 @@ export type Database = {
           text_rank: number
           title: string
           vector_rank: number
+        }[]
+      }
+      kb_search_public: {
+        Args: {
+          p_embedding?: string
+          p_k?: number
+          p_model?: string
+          p_query: string
+          p_tenant: string
+        }
+        Returns: {
+          content: string
+          document_id: string
+          title: string
         }[]
       }
       kiosk_check_in: {
@@ -13458,6 +13979,25 @@ export type Database = {
           template_name: string
         }[]
       }
+      leads_awaiting_reply: {
+        Args: { p_tenant: string }
+        Returns: {
+          agent_replies_24h: number
+          attended_trial: boolean
+          contact_id: string
+          contact_name: string
+          conversation: Json
+          first_message: string
+          interested_in: string
+          lead_id: string
+          message_at: string
+          message_id: string
+          student_age: number
+          student_name: string
+          thread_id: string
+          trial_booked: string
+        }[]
+      }
       location_rollup: {
         Args: never
         Returns: {
@@ -13542,7 +14082,28 @@ export type Database = {
         Returns: string
       }
       pos_open_sale: { Args: { p: Json }; Returns: Json }
+      pos_quick_items: {
+        Args: { p_limit?: number; p_location_id: string }
+        Returns: {
+          image_path: string
+          product_id: string
+          product_name: string
+          sold: number
+          variants: Json
+        }[]
+      }
       pos_return: { Args: { p: Json }; Returns: Json }
+      progress_pace: {
+        Args: { p_person_ids: string[] }
+        Returns: {
+          enrollment_id: string
+          observed_days: number
+          recent_classes: number
+          test_id: string
+          test_name: string
+          test_on: string
+        }[]
+      }
       promote: {
         Args: {
           p_enrollment_id: string
@@ -13647,6 +14208,10 @@ export type Database = {
         Args: { p_program_id: string; p_rank_ids: string[] }
         Returns: undefined
       }
+      reply_in_thread: {
+        Args: { p_body: string; p_thread_id: string }
+        Returns: string
+      }
       request_membership_hold: {
         Args: {
           p_from: string
@@ -13684,11 +14249,30 @@ export type Database = {
           weekday: string
         }[]
       }
+      search_desk: {
+        Args: { p_limit?: number; p_q: string }
+        Returns: {
+          belt_color: string
+          id: string
+          kind: string
+          rank: number
+          subtitle: string
+          title: string
+        }[]
+      }
       segment_preview: {
         Args: { p_channel: string; p_definition: Json }
         Returns: Json
       }
       send_broadcast: { Args: { p_campaign_id: string }; Returns: number }
+      send_lead_reply: { Args: { p_id: string }; Returns: Json }
+      session_regulars: {
+        Args: { p_session_id: string }
+        Returns: {
+          person_id: string
+          times: number
+        }[]
+      }
       session_taken: { Args: { p_session_id: string }; Returns: number }
       set_default_payment_method: {
         Args: { p_payment_method_id: string }
@@ -13709,6 +14293,10 @@ export type Database = {
           p_payment_method_id?: string
         }
         Returns: undefined
+      }
+      set_person_photo: {
+        Args: { p_path: string; p_person_id: string }
+        Returns: string
       }
       set_reorder_point: {
         Args: {
@@ -13783,6 +14371,7 @@ export type Database = {
       }
       submit_trial_request: { Args: { p: Json; p_slug: string }; Returns: Json }
       switch_tenant: { Args: { p_tenant_id: string }; Returns: undefined }
+      tenant_tags: { Args: never; Returns: string[] }
       void_invoice: {
         Args: { p_invoice_id: string; p_reason: string }
         Returns: undefined

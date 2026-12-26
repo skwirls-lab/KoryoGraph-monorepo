@@ -1,0 +1,14 @@
+{
+  "note": "Hand-authored to the task schema (no OpenRouter key in the build environment). Numbers come from {{obs…}} placeholders filled with live tool results. Re-record with `npm run ai:record` when a key is available.",
+  "output": {
+    "type": "answer",
+    "text": "{{obs.0.rows.0.total}} students meet every requirement for their next belt. The ones who have waited longest:\n{{obs.0.rows.0.list}}\n\nWant me to draft a text inviting them to the next test?",
+    "citations": [
+      {
+        "kind": "report",
+        "id": "query",
+        "label": "Students ready for their next belt"
+      }
+    ]
+  }
+}

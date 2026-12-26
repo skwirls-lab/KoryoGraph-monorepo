@@ -1,6 +1,7 @@
 import "server-only";
 import { addDays, localDate, parseDate, zonedWallTimeToUtc } from "@koryo/scheduling";
 import type { Ctx } from "../context";
+import { photoUrls } from "./photos";
 import { getProgress } from "./progress";
 
 export async function myLocationIds(ctx: Ctx): Promise<string[] | null> {
@@ -36,7 +37,7 @@ export async function todaySessions(ctx: Ctx) {
 export interface MatRosterRow {
   personId: string;
   name: string;
-  photoPath: string | null;
+  photoUrl: string | null;
   allergies: string[];
   injuryFlags: string[];
   attended: boolean;
@@ -47,6 +48,10 @@ export interface MatRosterRow {
   eligibility: "eligible" | "almost" | "not_yet" | null;
   guardians: { name: string; phone: string | null }[];
   access: string | null;
+  /** Booked, checked in, or a regular at this weekly class. */
+  expected: boolean;
+  /** Booked or a regular: known before anyone walks in. */
+  likely: boolean;
 }
 
 export async function matSession(ctx: Ctx, id: string) {
@@ -58,19 +63,22 @@ export async function matSession(ctx: Ctx, id: string) {
   if (!session) return null;
   const { data: roster } = await ctx.supabase.from("v_class_roster").select("*").eq("session_id", id).order("first_name").order("last_name");
   const personIds = (roster ?? []).map((r) => r.person_id as string);
-  const [progress, guardians, plans, access] = await Promise.all([
+  const [progress, guardians, plans, access, regulars] = await Promise.all([
     getProgress(ctx, { personIds }),
     personIds.length ? ctx.supabase.rpc("message_recipients", { p_person_ids: personIds }) : Promise.resolve({ data: [] }),
     ctx.supabase.from("lesson_plans").select("id, name").eq("is_template", true).order("name"),
     ctx.supabase.rpc("roster_access", { p_session_id: id }),
+    ctx.supabase.rpc("session_regulars", { p_session_id: id }),
   ]);
+  const photos = await photoUrls(ctx, (roster ?? []).map((r) => r.photo_path));
   const accessOf = new Map((access.data ?? []).map((a) => [a.person_id, a.code]));
+  const regular = new Set((regulars.data ?? []).map((r) => r.person_id));
   const rows: MatRosterRow[] = (roster ?? []).map((r) => {
     const pr = progress.find((p) => p.personId === r.person_id && session.program_ids.includes(p.programId));
     return {
       personId: r.person_id as string,
       name: r.display_name ?? "",
-      photoPath: r.photo_path,
+      photoUrl: photos.get(r.photo_path ?? "") ?? null,
       allergies: r.allergies ?? [],
       injuryFlags: r.injury_flags ?? [],
       attended: Boolean(r.attended),
@@ -79,6 +87,8 @@ export async function matSession(ctx: Ctx, id: string) {
       rank: r.rank_name ? { name: r.rank_name, color: r.belt_color ?? "#f5f5f5", stripes: r.stripes ?? 0, stripesMax: r.stripes_max ?? 0 } : null,
       enrollmentId: r.enrollment_id,
       eligibility: pr?.eligibility.status ?? null,
+      likely: r.booking_status === "booked" || regular.has(r.person_id as string),
+      expected: Boolean(r.attended) || Boolean(r.is_extra) || r.booking_status === "booked" || regular.has(r.person_id as string),
       access: accessOf.get(r.person_id as string) ?? null,
       guardians: (guardians.data ?? [])
         .filter((g) => g.person_id === r.person_id && g.recipient_person_id !== r.person_id)

@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { RankBadge } from "@koryo/ui/components/app/rank-badge";
-import { initials } from "@koryo/ui/components/app/person-chip";
 import { Badge } from "@koryo/ui/components/ui/badge";
 import { Button } from "@koryo/ui/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@koryo/ui/components/ui/dialog";
 import { Input } from "@koryo/ui/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@koryo/ui/components/ui/sheet";
 import { cn } from "@koryo/ui/lib/utils";
+import { Avatar, PhotoControl } from "@/components/people/photo-control";
 import { NoteForm } from "@/components/people/person-controls";
 import { AwardStripeButton, SignOffButton } from "@/components/progress/progress-actions";
 import { accessLabel, needsDecision } from "@/lib/access";
@@ -33,6 +33,7 @@ export function MatRoster({ sessionId, rows, progress, canPromote, disabled }: {
   const [online, setOnline] = useState(true);
   const [card, setCard] = useState<MatRosterRow | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [find, setFind] = useState("");
 
   // Adopt fresh server state after a refresh (server wins), keeping still-queued local toggles.
   const [lastRows, setLastRows] = useState(rows);
@@ -75,6 +76,12 @@ export function MatRoster({ sessionId, rows, progress, canPromote, disabled }: {
     return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); window.clearInterval(t); };
   }, [replay, sessionId]);
 
+  // The kiosk and other staff check people in too: refresh quietly while this roster is on screen.
+  useEffect(() => {
+    const t = window.setInterval(() => { if (navigator.onLine && document.visibilityState === "visible") router.refresh(); }, 10_000);
+    return () => window.clearInterval(t);
+  }, [router]);
+
   const toggle = async (row: MatRosterRow) => {
     const next = !present[row.personId];
     setPresent((p) => ({ ...p, [row.personId]: next }));
@@ -95,20 +102,11 @@ export function MatRoster({ sessionId, rows, progress, canPromote, disabled }: {
   const count = Object.values(present).filter(Boolean).length;
   const cardProgress = card ? progress.find((p) => p.enrollmentId === card.enrollmentId) : undefined;
 
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-fg-secondary tabular" aria-live="polite">{count} of {rows.length} checked in</p>
-        {!disabled ? <WalkIn sessionId={sessionId} existing={new Set(rows.map((r) => r.personId))} onAdded={() => router.refresh()} /> : null}
-      </div>
-      {!online || queued.size > 0 ? (
-        <p role="status" className="flex items-center gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
-          <CloudOff aria-hidden className="size-4" />
-          {!online ? "Offline — " : syncing ? "Syncing — " : ""}{queued.size} check-in{queued.size === 1 ? "" : "s"} waiting to sync
-        </p>
-      ) : null}
-      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Roster">
-        {rows.map((r) => {
+  // Start with who's likely to walk in; everyone else eligible is one tap (or a search) away.
+  const anyExpected = rows.some((r) => r.likely);
+  const expected = anyExpected ? rows.filter((r) => r.expected) : rows;
+  const others = anyExpected ? rows.filter((r) => !r.expected) : [];
+  const item = (r: MatRosterRow) => {
           const on = Boolean(present[r.personId]);
           return (
             <li key={r.personId} className={cn("flex items-stretch overflow-hidden rounded-xl border bg-surface", on ? "border-success/60" : "border-default")}>
@@ -118,15 +116,15 @@ export function MatRoster({ sessionId, rows, progress, canPromote, disabled }: {
                 aria-pressed={on}
                 aria-label={`${r.name}, ${on ? "present" : "not checked in"}`}
                 onClick={() => void toggle(r)}
-                className="flex min-h-16 flex-1 items-center gap-3 px-3 py-2 text-left disabled:opacity-60"
+                className="flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left disabled:opacity-60"
               >
                 {on ? <CheckCircle2 aria-hidden className="size-7 shrink-0 text-success" /> : <Circle aria-hidden className="size-7 shrink-0 text-fg-muted" />}
-                <span aria-hidden className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-subtle text-sm font-semibold text-brand-text">{initials(r.name)}</span>
+                <Avatar name={r.name} photoUrl={r.photoUrl} className="size-12 text-sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{r.name}{queued.has(r.personId) ? <span className="ml-1 text-xs text-warning">(pending)</span> : null}</span>
-                  <span className="flex flex-wrap items-center gap-1 text-xs text-fg-muted">
-                    {r.rank ? r.rank.name : r.isExtra ? "Walk-in" : ""}
-                    {r.rank && r.rank.stripes ? ` · ${r.rank.stripes} stripe${r.rank.stripes === 1 ? "" : "s"}` : ""}
+                  <span className="flex items-center gap-1.5 text-xs text-fg-muted">
+                    {r.rank ? <span aria-hidden className="h-2 w-5 shrink-0 rounded-sm border border-strong" style={{ backgroundColor: r.rank.color }} /> : null}
+                    <span className="min-w-0 truncate">{r.rank ? r.rank.name : r.isExtra ? "Walk-in" : ""}</span>{r.rank?.stripes ? <span className="shrink-0" aria-label={`${r.rank.stripes} stripe${r.rank.stripes === 1 ? "" : "s"}`}>+{r.rank.stripes}</span> : null}
                     {r.allergies.length || r.injuryFlags.length ? <AlertTriangle aria-label="Has safety flags" className="size-3.5 text-warning" /> : null}
                   </span>
                   {accessLabel(r.access) ? <span className={cn("mt-0.5 block text-xs font-medium", needsDecision(r.access) ? "text-warning" : "text-fg-secondary")}>{accessLabel(r.access)}</span> : null}
@@ -137,13 +135,36 @@ export function MatRoster({ sessionId, rows, progress, canPromote, disabled }: {
               </button>
             </li>
           );
-        })}
-      </ul>
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-fg-secondary tabular" aria-live="polite">{count} checked in{anyExpected ? `, ${expected.length} expected` : ` of ${rows.length}`}</p>
+        {!disabled ? <WalkIn sessionId={sessionId} existing={new Set(rows.map((r) => r.personId))} onAdded={() => router.refresh()} /> : null}
+      </div>
+      {!online || queued.size > 0 ? (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm">
+          <CloudOff aria-hidden className="size-4" />
+          {!online ? "Offline — " : syncing ? "Syncing — " : ""}{queued.size} check-in{queued.size === 1 ? "" : "s"} waiting to sync
+        </p>
+      ) : null}
+      <ul className="grid gap-2 sm:grid-cols-2" aria-label="Roster">{expected.map(item)}</ul>
+      {others.length ? (
+        <details className="rounded-xl border border-default">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">Others who could come ({others.length})</summary>
+          <div className="space-y-2 p-2">
+            <Input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find by name" aria-label="Find a student who could come" className="h-11" />
+            <ul className="grid gap-2 sm:grid-cols-2" aria-label="Others who could come">{others.filter((r) => r.name.toLowerCase().includes(find.trim().toLowerCase())).map(item)}</ul>
+          </div>
+        </details>
+      ) : null}
       <Sheet open={Boolean(card)} onOpenChange={(o) => !o && setCard(null)}>
         <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto">
           {card ? (
             <>
               <SheetHeader>
+                <PhotoControl personId={card.personId} name={card.name} photoUrl={card.photoUrl} canEdit={!disabled} className="size-24 text-3xl" />
                 <SheetTitle>{card.name}</SheetTitle>
                 <SheetDescription>{card.rank ? card.rank.name : "No rank in this program"}</SheetDescription>
               </SheetHeader>

@@ -7,6 +7,7 @@ import { Badge } from "@koryo/ui/components/ui/badge";
 import { Button } from "@koryo/ui/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@koryo/ui/components/ui/table";
 import { ResendButton } from "@/components/messaging/resend-button";
+import { smsNumberFor } from "@koryo/comms/providers";
 import { requireSurfacePage } from "@/server/context";
 import { listOutbox } from "@/server/queries/messaging";
 
@@ -20,7 +21,8 @@ export default async function OutboxPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const rows = await listOutbox(ctx, { status: sp.status, channel: sp.channel });
   const emailReady = Boolean(process.env.RESEND_API_KEY);
-  const smsReady = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER);
+  const { data: school } = await ctx.supabase.from("tenants").select("settings").eq("id", ctx.tenantId as string).single();
+  const smsReady = Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && smsNumberFor(school?.settings, process.env));
   const selectClass = "h-9 rounded-md border border-input bg-transparent px-2 text-sm text-fg";
   return (
     <>

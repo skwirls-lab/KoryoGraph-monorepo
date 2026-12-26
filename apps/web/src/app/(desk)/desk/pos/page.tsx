@@ -4,9 +4,11 @@ import { formatMoney } from "@koryo/ui/components/app/money-text";
 import { PageHeader } from "@koryo/ui/components/app/page-header";
 import { ModuleLocked } from "@/components/billing/module-locked";
 import { DrawerControls } from "@/components/pos/drawer-controls";
-import { PosRegister } from "@/components/pos/pos-register";
+import { PosRegister, type PosTile } from "@/components/pos/pos-register";
+import type { PosItem } from "@/server/actions/pos";
 import { requireSurfacePage } from "@/server/context";
 import { readyStripe } from "@/server/payments/stripe";
+import { photoUrls } from "@/server/queries/photos";
 
 export const metadata = { title: "Point of sale" };
 
@@ -24,11 +26,14 @@ export default async function PosPage({ searchParams }: { searchParams: Promise<
     ctx.supabase.from("pos_sales").select("id, kind, status, receipt_number, total_cents, created_at, households(name)").eq("location_id", location.id).neq("status", "open").order("created_at", { ascending: false }).limit(8),
     readyStripe(ctx),
   ]);
+  const { data: quick } = await ctx.supabase.rpc("pos_quick_items", { p_location_id: location.id });
+  const images = await photoUrls(ctx, (quick ?? []).map((q) => q.image_path));
+  const tiles: PosTile[] = (quick ?? []).map((q) => ({ id: q.product_id, name: q.product_name, imageUrl: images.get(q.image_path ?? "") ?? null, variants: (q.variants as unknown as Omit<PosItem, "name">[]).map((v) => ({ ...v, name: q.product_name })) }));
   const expected = drawer ? ((await ctx.supabase.rpc("pos_drawer_expected", { p_drawer_id: drawer.id })).data ?? drawer.opening_cents) : 0;
   return (
     <>
       <PageHeader title="Point of sale" description={location.name} actions={<DrawerControls locationId={location.id} drawer={drawer ? { id: drawer.id, openingCents: drawer.opening_cents, expectedCents: expected } : null} currency={ctx.currency} />} />
-      <PosRegister locationId={location.id} currency={ctx.currency} drawerOpen={Boolean(drawer)} readers={readers ?? []} stripeReady={!("error" in stripe)} />
+      <PosRegister locationId={location.id} currency={ctx.currency} drawerOpen={Boolean(drawer)} tiles={tiles} readers={readers ?? []} stripeReady={!("error" in stripe)} />
       <section className="mt-4 rounded-xl border border-default bg-surface p-4" aria-labelledby="recent-h">
         <h2 id="recent-h" className="mb-2 text-base font-semibold">Recent sales</h2>
         {!recent?.length ? <p className="text-sm text-fg-muted">No sales yet.</p> : (

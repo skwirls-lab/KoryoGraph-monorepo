@@ -4,6 +4,7 @@ import type { Json } from "@koryo/db/types";
 import { stripeFromEnv } from "@koryo/payments";
 import { todayIn } from "@/lib/people";
 import { chargeInvoiceWithCard } from "../billing/charge";
+import { fetchAll } from "../lib/fetch-all";
 import type { Job, JobStats } from "./types";
 
 const LIVE = ["active", "trial", "past_due", "on_hold"];
@@ -63,20 +64,19 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
       const taxRates: Record<string, number> = {};
       for (const r of rates ?? []) for (const c of r.applies_to) taxRates[c] = (taxRates[c] ?? 0) + Number(r.rate);
 
-      const { data: dueRows, error: dueErr } = await db
+      // Read in pages: a query returns at most 1,000 rows, and a missed row here is a member never billed.
+      const dueRows = await fetchAll((a, b) => db
         .from("memberships")
         .select("id, household_id, person_id, status, next_bill_at, price_override_cents, hold_from, hold_until, cancel_at, autopay, payment_method_id, membership_plans(name, kind, interval, interval_count, price_cents, family_discount, tax_class)")
         .eq("tenant_id", tid)
         .in("status", ["active", "past_due", "on_hold"])
         .not("next_bill_at", "is", null)
-        .lte("next_bill_at", today);
-      if (dueErr) throw new Error(`memberships: ${dueErr.message}`);
-      const due = (dueRows ?? []) as unknown as DueMembership[];
+        .lte("next_bill_at", today).order("id").range(a, b));
+      const due = dueRows as unknown as DueMembership[];
       // Household ranking for family discounts uses every live membership at its full price.
-      const householdIds = [...new Set(due.map((m) => m.household_id))];
-      const { data: live } = await db.from("memberships").select("id, household_id, price_override_cents, membership_plans(price_cents)").in("household_id", householdIds).in("status", LIVE);
+      const live = due.length ? await fetchAll((a, b) => db.from("memberships").select("id, household_id, price_override_cents, membership_plans(price_cents)").eq("tenant_id", tid).in("status", LIVE).order("id").range(a, b)) : [];
       const byHousehold = new Map<string, { id: string; priceCents: number }[]>();
-      for (const m of live ?? []) {
+      for (const m of live) {
         const list = byHousehold.get(m.household_id) ?? [];
         list.push({ id: m.id, priceCents: m.price_override_cents ?? m.membership_plans?.price_cents ?? 0 });
         byHousehold.set(m.household_id, list);
@@ -115,15 +115,14 @@ export const billingRun: Job = async ({ db, now, tenantId, log }) => {
         }
       }
 
-      const { data: unpaid, error: upErr } = await db
+      const unpaid = await fetchAll((a, b) => db
         .from("invoices")
         .select("id, dunning_state, memberships!inner(autopay, payment_method_id, status), payments(id)")
         .eq("tenant_id", tid).eq("source", "billing_run").in("status", ["open", "past_due"]).gt("balance_cents", 0)
         .gte("due_at", addDaysStr(today, -AUTOPAY_WINDOW_DAYS)).lte("due_at", today)
         .eq("memberships.autopay", true).not("memberships.payment_method_id", "is", null).in("memberships.status", ["active", "past_due", "on_hold"])
-        .order("number");
-      if (upErr) throw new Error(`autopay invoices: ${upErr.message}`);
-      const toCharge = (unpaid ?? [])
+        .order("number").order("id").range(a, b));
+      const toCharge = unpaid
         .filter((i) => i.payments.length === 0 && !(i.dunning_state as { failed_on?: string } | null)?.failed_on)
         .map((i) => ({ invoiceId: i.id, paymentMethodId: i.memberships.payment_method_id }));
 
