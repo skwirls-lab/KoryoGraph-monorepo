@@ -822,6 +822,7 @@ round fixes those that need no Stripe, OpenRouter or Twilio key. Live card payme
   or let it send by itself.
 - `checkLeadReply()` is code, not a prompt: health, injury, refund, complaint and "let me talk to a person" always
   go to staff; a price must appear in the school's documents; no links; no "you're booked" without a booking.
+- It only talks to people who haven't joined: a family with a child already training goes to staff.
 - Automatic replies say they're automated, stop after six a day per conversation, never go out from recorded dev
   examples, and never answer over a newer message.
 

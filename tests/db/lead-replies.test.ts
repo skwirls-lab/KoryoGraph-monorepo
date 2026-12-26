@@ -113,6 +113,27 @@ describe("front desk agent", () => {
     expect((await itemFor(o.thread_id))?.status).toBe("expired");
   });
 
+  it("stays out of conversations with families who already train here", async () => {
+    const lead = await newLead();
+    const m = await text(lead.phone, "How much is it per month?");
+    const [hh] = await sql<{ id: string }[]>`select household_id as id from message_threads where id = ${m.thread_id}`;
+    const [sib] = await sql<{ id: string }[]>`insert into people (tenant_id, first_name, last_name, type_flags, status) values (${R}, 'Sib', ${`Lead ${lead.phone}`}, '{student}', 'active') returning id`;
+    await sql`insert into household_members (tenant_id, household_id, person_id, relationship) values (${R}, ${hh!.id}, ${sib!.id}, 'student')`;
+    await run("lead_replies");
+    expect(await itemFor(m.thread_id)).toBeUndefined();
+  });
+
+  it("the service can send what a school set to automatic, but only once it is marked approved", async () => {
+    const lead = await newLead();
+    const m = await text(lead.phone, "The first one works for us");
+    await run("lead_replies");
+    const item = (await itemFor(m.thread_id))!;
+    expect((await admin.rpc("send_lead_reply", { p_id: item.id })).error?.code).toBe("42501");
+    await sql`update approval_items set status = 'approved', decided_at = now() where id = ${item.id}`;
+    expect((await admin.rpc("send_lead_reply", { p_id: item.id })).data).toMatchObject({ summary: "Trial booked and reply sent", via: "sms" });
+    expect((await admin.rpc("send_lead_reply", { p_id: item.id })).error?.code).toBe("42501");
+  });
+
   it("sends a staff reply to a text as a text, and to an app message in the app", async () => {
     const lead = await newLead();
     const m = await text(lead.phone, "Are you open Monday?");
